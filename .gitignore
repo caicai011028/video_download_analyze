@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.playwright-cli/
+.env
+downloads/*
+tmp/*
+!downloads/.gitkeep
+!tmp/.gitkeep
+.DS_Store
+*.log

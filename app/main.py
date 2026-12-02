@@ -1,0 +1,85 @@
+"""FastAPI 应用入口。"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from .config import settings
+from .routes import router as api_router
+from .services.task_service import task_service
+
+logger = logging.getLogger("whalesave")
+
+
+async def _periodic_cleanup() -> None:
+    while True:
+        await asyncio.sleep(settings.cleanup_interval_minutes * 60)
+        try:
+            removed = await asyncio.to_thread(task_service.cleanup_expired)
+            if removed:
+                logger.info("已清理 %s 个过期任务", removed)
+        except Exception as exc:
+            logger.error("周期清理失败: %s", type(exc).__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings.ensure_dirs()
+    _ = task_service.cleanup_expired()
+    if settings.access_password and settings.secret_key == "dev-only-secret-change-me":
+        logger.warning("已启用访问密码但未设置 SECRET_KEY，请在生产环境配置随机密钥")
+    cleanup_task = asyncio.create_task(_periodic_cleanup())
+    logger.info("%s 服务已启动", settings.app_name)
+    try:
+        yield
+    finally:
+        _ = cleanup_task.cancel()
+        try:
+            await cleanup_task
+        except asyncio.CancelledError:
+            pass
+
+
+app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={"detail": "请求参数无效", "errors": exc.errors()},
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=getattr(exc, "headers", None),
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResponse:
+    logger.error("未处理异常: %s", type(exc).__name__)
+    return JSONResponse(status_code=500, content={"detail": "服务内部错误"})
+
+
+@app.get("/healthz", include_in_schema=False)
+def healthz() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+app.include_router(api_router)
+
+static_dir = settings.base_dir / "static"
+static_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")

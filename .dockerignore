@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.git/
+.gitignore
+.env
+tests/
+downloads/*
+tmp/*
+!downloads/.gitkeep
+!tmp/.gitkeep
+*.log
+.DS_Store

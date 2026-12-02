@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="鲸存 WhaleSave — 链接一贴，4K 视频即刻保存到本地。支持批量下载、手机保存与字幕智能工具。" />
+  <title>鲸存 WhaleSave · 视频下载，一键保存到本地</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M16 7v12m0 0 5-5m-5 5-5-5M8 23h16' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Zm7 11 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-subs" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h10M7 14h6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="m3 7 4 4 5-6 5 6 4-4-2 12H5L3 7Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m0 0-5-5m5 5-5 5"/></symbol>
+  </svg>
+
+  <div class="scanline" aria-hidden="true"></div>
+  <div class="blob blob--left" aria-hidden="true"></div>
+  <div class="blob blob--right" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <div class="container nav__inner">
+      <a class="brand" href="#top" aria-label="鲸存首页">
+        <span class="brand__mark"><svg><use href="#i-download"/></svg></span>
+        <span class="brand__name">鲸存 <em>WhaleSave</em></span>
+      </a>
+      <nav class="nav__links" aria-label="主导航">
+        <a href="#workbench">下载工作台</a>
+        <a href="#features">功能亮点</a>
+        <a href="#pricing">会员权益</a>
+        <a href="#smart">智能工具</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <div class="nav__actions">
+        <button class="btn btn--text btn--small" id="authBtn" type="button">登录</button>
+        <button class="btn btn--primary btn--small" id="vipNavBtn" type="button"><svg><use href="#i-crown"/></svg> 升级会员</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero container">
+      <span class="eyebrow"><svg><use href="#i-spark"/></svg> 让每一份喜欢，都能离线拥有</span>
+      <h1>视频下载，<span class="text-gradient">一键保存到本地</span></h1>
+      <p class="hero__sub">4K 原画 · 批量秒下 · 手机可存 —— 把喜欢的视频，真正变成自己的。</p>
+
+      <div class="hero__trust">
+        <span><svg><use href="#i-check"/></svg> 支持 10,000+ 站点</span>
+        <span><svg><use href="#i-check"/></svg> 无需安装 App</span>
+        <span><svg><use href="#i-check"/></svg> 最快 3 秒开始</span>
+      </div>
+
+      <div class="download-box">
+        <div class="mode-switch" role="tablist">
+          <button class="mode-switch__btn is-active" data-mode="single" role="tab" type="button">单视频下载</button>
+          <button class="mode-switch__btn" data-mode="batch" role="tab" type="button">批量下载 <span class="mini-tag">PRO</span></button>
+        </div>
+
+        <div class="input-row" id="singleRow">
+          <label class="input-wrap">
+            <svg><use href="#i-link"/></svg>
+            <input id="urlInput" type="url" inputmode="url" autocomplete="off" placeholder="粘贴视频链接，支持 YouTube / B站 / X 等数千平台" />
+          </label>
+          <button class="btn btn--primary btn--large" id="probeBtn" type="button"><svg><use href="#i-download"/></svg> 解析视频</button>
+        </div>
+
+        <div class="batch-row" id="batchRow" hidden>
+          <textarea id="batchInput" rows="4" placeholder="每行一个链接，或直接粘贴播放列表链接…"></textarea>
+          <button class="btn btn--primary btn--large" id="batchBtn" type="button"><svg><use href="#i-layers"/></svg> 开始批量下载</button>
+        </div>
+
+        <p class="compliance" id="complianceNotice"><svg><use href="#i-shield"/></svg> 仅下载你有权保存的内容 · 不破解付费墙与版权保护机制</p>
+      </div>
+
+      <div class="stats-pill">
+        <span class="live-dot"></span>
+        <span>已服务 <b>12,860</b> 次下载</span>
+        <span class="stats-pill__sep">|</span>
+        <span>支持 <b>10,000+</b> 站点</span>
+        <span class="stats-pill__sep">|</span>
+        <span>最高 <b>4K</b> 原画</span>
+        <a href="#features">看看能做什么 <svg><use href="#i-arrow"/></svg></a>
+      </div>
+    </section>
+
+    <section class="section container" id="features">
+      <div class="section__head">
+        <span class="eyebrow">WHY WHALESAVE</span>
+        <h2>不只是下载，更是你的视频收藏夹</h2>
+        <p>从链接到本地文件，只保留真正有用的步骤。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg><use href="#i-spark"/></svg></span>
+          <h3>原画质感</h3>
+          <p>自动识别最高可用清晰度，4K、1080P 随心选，不错过每一帧细节。</p>
+          <span class="feature-card__tag">最高 4K</span>
+        </article>
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg><use href="#i-layers"/></svg></span>
+          <h3>批量队列</h3>
+          <p>多个链接或整个播放列表一次性提交，统一查看进度，完成后打包带走。</p>
+          <span class="feature-card__tag">一次 20 条</span>
+        </article>
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg><use href="#i-phone"/></svg></span>
+          <h3>手机可存</h3>
+          <p>响应式工作台，手机浏览器打开即可下载，文件直接保存到你的设备。</p>
+          <span class="feature-card__tag">随时随地</span>
+        </article>
+        <article class="feature-card">
+          <span class="feature-card__icon"><svg><use href="#i-subs"/></svg></span>
+          <h3>字幕智能</h3>
+          <p>顺手带走字幕，做内容总结与双语对照，收藏视频也收藏信息。</p>
+          <span class="feature-card__tag">即将开放</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="section container" id="workbench" hidden>
+      <div class="section__head">
+        <span class="eyebrow">WORKBENCH</span>
+        <h2>解析结果</h2>
+        <p>确认视频信息和清晰度，然后开始保存。</p>
+      </div>
+
+      <div class="workbench-grid">
+        <article class="card preview-card">
+          <div class="preview-card__cover">
+            <div class="cover-fallback"><svg><use href="#i-download"/></svg></div>
+            <img id="previewCover" alt="视频封面" onerror="this.style.display='none'" />
+            <span class="cover-badge" id="previewDuration">--:--</span>
+          </div>
+          <div class="preview-card__body">
+            <h3 id="previewTitle">等待解析…</h3>
+            <p id="previewMeta">来源与作者将在这里显示</p>
+            <div class="chip-row" id="previewSubtitles"></div>
+          </div>
+        </article>
+
+        <article class="card format-card">
+          <div class="format-card__head">
+            <h3>选择清晰度</h3>
+            <span class="hint">推荐格式已高亮</span>
+          </div>
+          <div class="format-table" id="formatList">
+            <p class="empty-hint">粘贴链接并点击「解析视频」后显示可用格式。</p>
+          </div>
+          <div class="format-card__foot">
+            <label class="switch-line"><input type="checkbox" id="subtitleCheck" /><span>同时下载字幕</span></label>
+            <button class="btn btn--primary" id="startDownloadBtn" type="button" disabled><svg><use href="#i-download"/></svg> 开始下载</button>
+          </div>
+        </article>
+      </div>
+
+      <div class="card queue-card" id="queueCard" hidden>
+        <div class="queue-card__head">
+          <h3>下载队列 <span id="queueCount"></span></h3>
+          <button class="btn btn--text btn--small" id="clearQueueBtn" type="button">清空记录</button>
+        </div>
+        <div id="taskList" class="task-list"></div>
+      </div>
+    </section>
+
+    <section class="section container" id="pricing">
+      <div class="section__head">
+        <span class="eyebrow">MEMBERSHIP</span>
+        <h2>少一点等待，多一点收藏</h2>
+        <p>免费版足够日常使用；Pro 解锁批量、高清与智能工具。</p>
+      </div>
+      <div class="pricing-grid">
+        <article class="price-card">
+          <h3>免费版</h3>
+          <p class="price-card__desc">先试试，顺手就能用</p>
+          <div class="price"><span>¥</span>0<small> / 永久</small></div>
+          <ul>
+            <li><svg><use href="#i-check"/></svg> 单视频解析下载</li>
+            <li><svg><use href="#i-check"/></svg> 标准清晰度</li>
+            <li><svg><use href="#i-check"/></svg> 每日 10 次下载</li>
+            <li class="is-off"><svg><use href="#i-close"/></svg> 批量与播放列表</li>
+            <li class="is-off"><svg><use href="#i-close"/></svg> 智能字幕工具</li>
+          </ul>
+          <button class="btn btn--outline btn--block" type="button" id="freeBtn">当前方案</button>
+        </article>
+
+        <article class="price-card price-card--pro">
+          <span class="price-card__badge">最受欢迎</span>
+          <h3>Pro 会员</h3>
+          <p class="price-card__desc">给真正爱收藏的人</p>
+          <div class="price"><span>¥</span>19<small> / 月</small></div>
+          <p class="price-card__anchor">原价 ¥39 / 月 · 年付 ¥199（省 ¥269）</p>
+          <ul>
+            <li><svg><use href="#i-check"/></svg> 4K 原画无限下载</li>
+            <li><svg><use href="#i-check"/></svg> 批量与播放列表</li>
+            <li><svg><use href="#i-check"/></svg> 字幕提取与翻译</li>
+            <li><svg><use href="#i-check"/></svg> AI 视频总结</li>
+            <li><svg><use href="#i-check"/></svg> 优先队列与打包下载</li>
+          </ul>
+          <button class="btn btn--primary btn--block" type="button" id="vipBtn"><svg><use href="#i-crown"/></svg> 立即解锁 Pro</button>
+        </article>
+      </div>
+      <p class="pricing-note">演示模式：不产生真实支付，激活码仅用于体验解锁效果。</p>
+    </section>
+
+    <section class="section container" id="smart">
+      <div class="section__head">
+        <span class="eyebrow">SMART TOOLS</span>
+        <h2>字幕、总结、翻译，一站式</h2>
+        <p>当前为接口联调版本，智能服务配置后即可获得完整结果。</p>
+      </div>
+      <div class="tool-grid">
+        <article class="card tool-card">
+          <span class="tool-card__icon"><svg><use href="#i-subs"/></svg></span>
+          <h3>字幕提取</h3>
+          <p>从已解析视频中挑选字幕语言，后续可直接下载对照。</p>
+          <select id="subtitleLang"><option value="">暂无可用字幕</option></select>
+          <button class="btn btn--outline btn--block" id="subtitleBtn" type="button">查看字幕语言</button>
+          <div class="tool-output" id="subtitleOut">先解析一个视频，即可看到字幕语言。</div>
+        </article>
+        <article class="card tool-card">
+          <span class="tool-card__icon"><svg><use href="#i-spark"/></svg></span>
+          <h3>视频总结</h3>
+          <p>粘贴视频链接或字幕文本，生成要点摘要。</p>
+          <textarea id="summaryText" rows="3" placeholder="粘贴视频链接或字幕文本…"></textarea>
+          <button class="btn btn--outline btn--block" id="summaryBtn" type="button">生成总结</button>
+          <div class="tool-output" id="summaryOut">摘要会显示在这里。</div>
+        </article>
+        <article class="card tool-card">
+          <span class="tool-card__icon"><svg><use href="#i-layers"/></svg></span>
+          <h3>字幕翻译</h3>
+          <p>原文与译文对照，语言不再成为收藏的门槛。</p>
+          <textarea id="translateText" rows="3" placeholder="粘贴需要翻译的字幕文本…"></textarea>
+          <select id="targetLang"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select>
+          <button class="btn btn--outline btn--block" id="translateBtn" type="button">翻译字幕</button>
+          <div class="tool-output" id="translateOut">译文会显示在这里。</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section container" id="faq">
+      <div class="section__head">
+        <span class="eyebrow">FAQ</span>
+        <h2>你可能想问</h2>
+      </div>
+      <div class="faq-list">
+        <details><summary>支持哪些平台？</summary><p>基于 yt-dlp 能力，支持 YouTube、B站、X 等数千站点。个别平台需要登录或存在访问限制，页面会给出明确提示。</p></details>
+        <details><summary>需要登录平台账号吗？</summary><p>公开视频通常不需要。网站不提供 Cookie 上传入口，也不内置任何账号凭据，请自行确认链接的可访问范围。</p></details>
+        <details><summary>手机上怎么保存到本地？</summary><p>用手机浏览器打开本网站，解析并下载后，在系统下载记录中打开文件即可保存或分享。</p></details>
+        <details><summary>下载的内容可以商用吗？</summary><p>请遵守原平台条款和版权法规。本工具仅帮助你保存有权保存的内容，不用于绕过付费、授权或版权保护机制。</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div><strong>鲸存 WhaleSave</strong><p>链接一贴，视频即存。</p></div>
+      <div class="footer__links"><a href="#workbench">工作台</a><a href="#pricing">会员</a><a href="#faq">FAQ</a></div>
+      <small id="footerNotice">© 2026 WhaleSave · 请仅下载你有权保存的内容</small>
+    </div>
+  </footer>
+
+  <div class="modal" id="loginModal" hidden>
+    <div class="modal__card">
+      <button class="modal__close" data-close="loginModal" type="button" aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      <span class="modal__icon"><svg><use href="#i-shield"/></svg></span>
+      <h3>访问验证</h3>
+      <p>该站点已开启访问密码，请输入后继续使用。</p>
+      <input id="passwordInput" type="password" placeholder="访问密码" autocomplete="current-password" />
+      <button class="btn btn--primary btn--block" id="loginSubmit" type="button">验证并进入</button>
+      <span class="modal__error" id="loginError"></span>
+    </div>
+  </div>
+
+  <div class="modal" id="vipModal" hidden>
+    <div class="modal__card modal__card--vip">
+      <button class="modal__close" data-close="vipModal" type="button" aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      <span class="modal__icon"><svg><use href="#i-crown"/></svg></span>
+      <h3>解锁 Pro 体验</h3>
+      <span id="vipFeatureHint" class="modal__feature-hint"></span>
+      <p>演示激活码：<b id="demoCode">WHALE-PRO-2026</b> · 不产生真实支付</p>
+      <input id="vipCodeInput" type="text" placeholder="输入激活码" autocomplete="off" />
+      <button class="btn btn--primary btn--block" id="vipSubmit" type="button">立即解锁</button>
+      <span class="modal__error" id="vipError"></span>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <div class="mobile-bar" id="mobileBar">
+    <button type="button" data-scroll="#workbench"><svg><use href="#i-download"/></svg><span>工作台</span></button>
+    <button type="button" data-scroll="#pricing"><svg><use href="#i-crown"/></svg><span>会员</span></button>
+    <button type="button" data-scroll="#top"><svg><use href="#i-arrow"/></svg><span>顶部</span></button>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

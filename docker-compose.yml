@@ -1,0 +1,39 @@
+services:
+  whalesave:
+    build: .
+    image: whalesave:latest
+    container_name: whalesave
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      APP_NAME: "${APP_NAME:-鲸存 WhaleSave}"
+      ACCESS_PASSWORD: "${ACCESS_PASSWORD:?请在 .env 中设置 ACCESS_PASSWORD}"
+      SECRET_KEY: "${SECRET_KEY:?请在 .env 中设置 SECRET_KEY}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      ALLOW_LOCAL_URLS: "false"
+      MAX_CONCURRENT_TASKS: "${MAX_CONCURRENT_TASKS:-2}"
+      MAX_BATCH_URLS: "${MAX_BATCH_URLS:-20}"
+      PLAYLIST_LIMIT_MAX: "${PLAYLIST_LIMIT_MAX:-50}"
+      MAX_FILE_SIZE_MB: "${MAX_FILE_SIZE_MB:-2048}"
+      TASK_TTL_HOURS: "${TASK_TTL_HOURS:-24}"
+      RATE_LIMIT_PER_MINUTE: "${RATE_LIMIT_PER_MINUTE:-60}"
+      HEAVY_RATE_LIMIT_PER_MINUTE: "${HEAVY_RATE_LIMIT_PER_MINUTE:-20}"
+      CLEANUP_INTERVAL_MINUTES: "${CLEANUP_INTERVAL_MINUTES:-60}"
+      PROBE_TIMEOUT_SECONDS: "${PROBE_TIMEOUT_SECONDS:-30}"
+      DOWNLOAD_TIMEOUT_SECONDS: "${DOWNLOAD_TIMEOUT_SECONDS:-1800}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      AI_BASE_URL: "${AI_BASE_URL:-https://api.openai.com/v1}"
+      AI_MODEL: "${AI_MODEL:-gpt-4o-mini}"
+      VIP_DEMO_CODE: "${VIP_DEMO_CODE:-WHALE-PRO-2026}"
+      COMPLIANCE_NOTICE: "${COMPLIANCE_NOTICE:-仅下载你有权保存的内容 · 不破解付费墙与版权保护机制}"
+    volumes:
+      - ./downloads:/app/downloads
+      - ./tmp:/app/tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,199 @@
+- generic [ref=f1e1]:
+  - banner [ref=f1e2]:
+    - generic [ref=f1e3]:
+      - link "鲸存首页" [ref=f1e4] [cursor=pointer]:
+        - /url: "#top"
+        - generic [ref=f1e8]:
+          - text: 鲸存
+          - emphasis [ref=f1e9]: WhaleSave
+      - navigation "主导航" [ref=f1e10]:
+        - link "下载工作台" [ref=f1e11] [cursor=pointer]:
+          - /url: "#workbench"
+        - link "功能亮点" [ref=f1e12] [cursor=pointer]:
+          - /url: "#features"
+        - link "会员权益" [ref=f1e13] [cursor=pointer]:
+          - /url: "#pricing"
+        - link "智能工具" [ref=f1e14] [cursor=pointer]:
+          - /url: "#smart"
+        - link "常见问题" [ref=f1e15] [cursor=pointer]:
+          - /url: "#faq"
+      - generic [ref=f1e16]:
+        - button "退出登录" [ref=f1e216] [cursor=pointer]
+        - button "升级会员" [ref=f1e18] [cursor=pointer]
+  - main [ref=f1e19]:
+    - generic [ref=f1e20]:
+      - generic [ref=f1e21]: 让每一份喜欢，都能离线拥有
+      - heading "视频下载，一键保存到本地" [level=1] [ref=f1e24]
+      - paragraph [ref=f1e25]: 4K 原画 · 批量秒下 · 手机可存 —— 把喜欢的视频，真正变成自己的。
+      - generic [ref=f1e26]:
+        - generic [ref=f1e27]: 支持 10,000+ 站点
+        - generic [ref=f1e30]: 无需安装 App
+        - generic [ref=f1e33]: 最快 3 秒开始
+      - generic [ref=f1e36]:
+        - tablist [ref=f1e37]:
+          - tab "单视频下载" [ref=f1e38] [cursor=pointer]
+          - tab "批量下载 PRO" [ref=f1e39] [cursor=pointer]
+        - generic [ref=f1e40]:
+          - textbox [ref=f1e44]:
+            - /placeholder: 粘贴视频链接，支持 YouTube / B站 / X 等数千平台
+            - text: http://127.0.0.1:8899/sample.mp4
+          - button "解析视频" [ref=f1e45] [cursor=pointer]
+        - paragraph [ref=f1e48]: 仅下载你有权保存的内容 · 不破解付费墙与版权保护机制
+      - generic [ref=f1e51]:
+        - generic [ref=f1e53]: 已服务 12,860 次下载
+        - generic [ref=f1e54]: "|"
+        - generic [ref=f1e55]: 支持 10,000+ 站点
+        - generic [ref=f1e56]: "|"
+        - generic [ref=f1e57]: 最高 4K 原画
+        - link "看看能做什么" [ref=f1e58] [cursor=pointer]:
+          - /url: "#features"
+    - generic [ref=f1e61]:
+      - generic [ref=f1e62]:
+        - generic [ref=f1e63]: WHY WHALESAVE
+        - heading "不只是下载，更是你的视频收藏夹" [level=2] [ref=f1e64]
+        - paragraph [ref=f1e65]: 从链接到本地文件，只保留真正有用的步骤。
+      - generic [ref=f1e66]:
+        - article [ref=f1e67]:
+          - heading "原画质感" [level=3] [ref=f1e71]
+          - paragraph [ref=f1e72]: 自动识别最高可用清晰度，4K、1080P 随心选，不错过每一帧细节。
+          - generic [ref=f1e73]: 最高 4K
+        - article [ref=f1e74]:
+          - heading "批量队列" [level=3] [ref=f1e78]
+          - paragraph [ref=f1e79]: 多个链接或整个播放列表一次性提交，统一查看进度，完成后打包带走。
+          - generic [ref=f1e80]: 一次 20 条
+        - article [ref=f1e81]:
+          - heading "手机可存" [level=3] [ref=f1e85]
+          - paragraph [ref=f1e86]: 响应式工作台，手机浏览器打开即可下载，文件直接保存到你的设备。
+          - generic [ref=f1e87]: 随时随地
+        - article [ref=f1e88]:
+          - heading "字幕智能" [level=3] [ref=f1e92]
+          - paragraph [ref=f1e93]: 顺手带走字幕，做内容总结与双语对照，收藏视频也收藏信息。
+          - generic [ref=f1e94]: 即将开放
+    - generic [ref=f1e220]:
+      - generic [ref=f1e221]:
+        - generic [ref=f1e222]: WORKBENCH
+        - heading "解析结果" [level=2] [ref=f1e223]
+        - paragraph [ref=f1e224]: 确认视频信息和清晰度，然后开始保存。
+      - generic [ref=f1e225]:
+        - article [ref=f1e226]:
+          - generic [ref=f1e227]: "--:--"
+          - generic [ref=f1e232]:
+            - heading "sample" [level=3] [ref=f1e233]
+            - paragraph [ref=f1e234]: ID sample
+        - article [ref=f1e235]:
+          - generic [ref=f1e236]:
+            - heading "选择清晰度" [level=3] [ref=f1e237]
+            - generic [ref=f1e238]: 推荐格式已高亮
+          - generic [ref=f1e240] [cursor=pointer]:
+            - generic [ref=f1e242]:
+              - generic [ref=f1e243]: 仅音频 · MP4
+              - text: "- / -"
+            - generic [ref=f1e244]: 未知大小
+          - generic [ref=f1e245]:
+            - generic [ref=f1e246] [cursor=pointer]:
+              - checkbox "同时下载字幕" [ref=f1e247]
+              - generic [ref=f1e248]: 同时下载字幕
+            - button "开始下载" [ref=f1e249] [cursor=pointer]
+      - generic [ref=f1e252]:
+        - generic [ref=f1e253]:
+          - heading "下载队列 (1)" [level=3] [ref=f1e254]
+          - button "清空记录" [ref=f1e255] [cursor=pointer]
+        - generic [ref=f1e264]:
+          - generic [ref=f1e265]:
+            - generic [ref=f1e266]: 任务 e6d21f0b · 1 个视频
+            - generic [ref=f1e267]: 已完成
+            - link "下载文件" [ref=f1e268] [cursor=pointer]:
+              - /url: /api/files/e6d21f0bed7b408292eab64a71148428
+          - generic [ref=f1e271]: sample · 已完成
+    - generic [ref=f1e95]:
+      - generic [ref=f1e96]:
+        - generic [ref=f1e97]: MEMBERSHIP
+        - heading "少一点等待，多一点收藏" [level=2] [ref=f1e98]
+        - paragraph [ref=f1e99]: 免费版足够日常使用；Pro 解锁批量、高清与智能工具。
+      - generic [ref=f1e100]:
+        - article [ref=f1e101]:
+          - heading "免费版" [level=3] [ref=f1e102]
+          - paragraph [ref=f1e103]: 先试试，顺手就能用
+          - generic [ref=f1e104]: ¥0 / 永久
+          - list [ref=f1e105]:
+            - listitem [ref=f1e106]: 单视频解析下载
+            - listitem [ref=f1e109]: 标准清晰度
+            - listitem [ref=f1e112]: 每日 10 次下载
+            - listitem [ref=f1e115]: 批量与播放列表
+            - listitem [ref=f1e118]: 智能字幕工具
+          - button "当前方案" [ref=f1e121] [cursor=pointer]
+        - article [ref=f1e122]:
+          - generic [ref=f1e123]: 最受欢迎
+          - heading "Pro 会员" [level=3] [ref=f1e124]
+          - paragraph [ref=f1e125]: 给真正爱收藏的人
+          - generic [ref=f1e126]: ¥19 / 月
+          - paragraph [ref=f1e127]: 原价 ¥39 / 月 · 年付 ¥199（省 ¥269）
+          - list [ref=f1e128]:
+            - listitem [ref=f1e129]: 4K 原画无限下载
+            - listitem [ref=f1e132]: 批量与播放列表
+            - listitem [ref=f1e135]: 字幕提取与翻译
+            - listitem [ref=f1e138]: AI 视频总结
+            - listitem [ref=f1e141]: 优先队列与打包下载
+          - button "立即解锁 Pro" [active] [ref=f1e144] [cursor=pointer]
+      - paragraph [ref=f1e145]: 演示模式：不产生真实支付，激活码仅用于体验解锁效果。
+    - generic [ref=f1e146]:
+      - generic [ref=f1e147]:
+        - generic [ref=f1e148]: SMART TOOLS
+        - heading "字幕、总结、翻译，一站式" [level=2] [ref=f1e149]
+        - paragraph [ref=f1e150]: 当前为接口联调版本，智能服务配置后即可获得完整结果。
+      - generic [ref=f1e151]:
+        - article [ref=f1e152]:
+          - heading "字幕提取" [level=3] [ref=f1e156]
+          - paragraph [ref=f1e157]: 从已解析视频中挑选字幕语言，后续可直接下载对照。
+          - combobox [ref=f1e158]:
+            - option "暂无可用字幕" [selected]
+          - button "查看字幕语言" [ref=f1e159] [cursor=pointer]
+          - generic [ref=f1e160]: 先解析一个视频，即可看到字幕语言。
+        - article [ref=f1e161]:
+          - heading "视频总结" [level=3] [ref=f1e165]
+          - paragraph [ref=f1e166]: 粘贴视频链接或字幕文本，生成要点摘要。
+          - textbox "粘贴视频链接或字幕文本…" [ref=f1e167]
+          - button "生成总结" [ref=f1e168] [cursor=pointer]
+          - generic [ref=f1e169]: 摘要会显示在这里。
+        - article [ref=f1e170]:
+          - heading "字幕翻译" [level=3] [ref=f1e174]
+          - paragraph [ref=f1e175]: 原文与译文对照，语言不再成为收藏的门槛。
+          - textbox "粘贴需要翻译的字幕文本…" [ref=f1e176]
+          - combobox [ref=f1e177]:
+            - option "简体中文" [selected]
+            - option "English"
+            - option "日本語"
+          - button "翻译字幕" [ref=f1e178] [cursor=pointer]
+          - generic [ref=f1e179]: 译文会显示在这里。
+    - generic [ref=f1e180]:
+      - generic [ref=f1e181]:
+        - generic [ref=f1e182]: FAQ
+        - heading "你可能想问" [level=2] [ref=f1e183]
+      - generic [ref=f1e184]:
+        - group [ref=f1e185]:
+          - generic "支持哪些平台？" [ref=f1e186] [cursor=pointer]
+        - group [ref=f1e187]:
+          - generic "需要登录平台账号吗？" [ref=f1e188] [cursor=pointer]
+        - group [ref=f1e189]:
+          - generic "手机上怎么保存到本地？" [ref=f1e190] [cursor=pointer]
+        - group [ref=f1e191]:
+          - generic "下载的内容可以商用吗？" [ref=f1e192] [cursor=pointer]
+  - contentinfo [ref=f1e193]:
+    - generic [ref=f1e194]:
+      - generic [ref=f1e195]:
+        - strong [ref=f1e196]: 鲸存 WhaleSave
+        - paragraph [ref=f1e197]: 链接一贴，视频即存。
+      - generic [ref=f1e198]:
+        - link "工作台" [ref=f1e199] [cursor=pointer]:
+          - /url: "#workbench"
+        - link "会员" [ref=f1e200] [cursor=pointer]:
+          - /url: "#pricing"
+        - link "FAQ" [ref=f1e201] [cursor=pointer]:
+          - /url: "#faq"
+      - generic [ref=f1e202]: © 2026 WhaleSave · 仅下载你有权保存的内容 · 不破解付费墙与版权保护机制
+  - generic [ref=f1e273]:
+    - button "关闭" [ref=f1e274] [cursor=pointer]
+    - heading "解锁 Pro 体验" [level=3] [ref=f1e280]
+    - paragraph [ref=f1e281]: 输入演示激活码即可体验全部 Pro 权益 · 不产生真实支付
+    - textbox "输入激活码" [ref=f1e282]
+    - button "立即解锁" [ref=f1e283] [cursor=pointer]
