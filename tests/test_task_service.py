@@ -35,7 +35,7 @@ def test_task_queue_completes_batch(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(
         task_module.ytdlp_service,
         "flatten",
-        lambda url, limit: [{"url": url, "title": "视频"}],
+        lambda url, limit, **kwargs: [{"url": url, "title": "视频"}],
     )
 
     def fake_download(url: str, target_dir: Path, **kwargs):
@@ -46,8 +46,12 @@ def test_task_queue_completes_batch(monkeypatch, tmp_path: Path):
 
     monkeypatch.setattr(task_module.ytdlp_service, "download_one", fake_download)
     service = task_module.TaskService()
-    task_id = service.create(["https://example.com/a", "https://example.com/b"])
+    task_id = service.create(
+        ["https://example.com/a", "https://example.com/b"],
+        cookie_content="msToken=secret-cookie",
+    )
     view = _wait_until_done(service, task_id)
+    assert "secret-cookie" not in view.model_dump_json()
     assert view.status == "done"
     assert view.progress == 100
     assert all(item.status == "done" for item in view.items)
@@ -70,7 +74,7 @@ def test_task_can_be_canceled(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(
         task_module.ytdlp_service,
         "flatten",
-        lambda url, limit: [{"url": url, "title": ""}],
+        lambda url, limit, **kwargs: [{"url": url, "title": ""}],
     )
 
     def slow_download(url: str, target_dir: Path, **kwargs):

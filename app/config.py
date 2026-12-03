@@ -78,6 +78,7 @@ class Settings:
     max_file_size_mb: int = _env_int("MAX_FILE_SIZE_MB", 2048, 1)
     task_ttl_hours: int = _env_int("TASK_TTL_HOURS", 24, 1)
     ffmpeg_location: str = os.getenv("FFMPEG_LOCATION", "").strip()
+    yt_dlp_cookies_file: str = os.getenv("YTDLP_COOKIES_FILE", "").strip()
     probe_timeout_seconds: int = _env_int("PROBE_TIMEOUT_SECONDS", 30, 5)
     download_timeout_seconds: int = _env_int("DOWNLOAD_TIMEOUT_SECONDS", 1800, 60)
 

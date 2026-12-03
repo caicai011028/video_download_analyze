@@ -5,6 +5,7 @@ const state = {
   probe: null,
   selectedFormat: null,
   defaultFormat: null,
+  cookieContent: '',
   tasks: new Map(),
   pollTimer: null,
 };
@@ -122,6 +123,14 @@ function toast(message, isError = false) {
   toastTimer = setTimeout(() => { element.hidden = true; }, 3600);
 }
 
+function friendlyError(message) {
+  const text = String(message || '');
+  if (/Cookie|cookie|暂不可用|YTDLP_COOKIES_FILE|粘贴/.test(text)) {
+    return '该视频暂不可用，请粘贴你的 Cookie 后重试';
+  }
+  return text || '请求失败，请稍后重试';
+}
+
 async function api(path, options = {}) {
   const response = await fetch(path, {
     credentials: 'same-origin',
@@ -129,7 +138,7 @@ async function api(path, options = {}) {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || `请求失败（${response.status}）`);
+  if (!response.ok) throw new Error(friendlyError(data.detail || `请求失败（${response.status}）`));
   return data;
 }
 
@@ -290,6 +299,7 @@ async function submitDownload(urls) {
         with_subtitles: $('#subtitleCheck').checked,
         auto_subtitles: false,
         subtitle_langs: [],
+        cookie_content: state.cookieContent || null,
       }),
     });
     state.tasks.set(created.task_id, null);
@@ -316,7 +326,11 @@ function renderTasks() {
     const statusClass = status === 'done' ? 'is-done' : status === 'failed' ? 'is-failed' : '';
     const canCancel = status === 'queued' || status === 'running';
     const detail = view && view.items
-      ? view.items.map((item) => `<div class="task-item__status">${escapeHtml(item.title || item.url)} · ${escapeHtml(statusMap[item.status] || item.status)}</div>`).join('')
+      ? view.items.map((item) => {
+        const reason = item.status === 'failed' && item.error
+          ? `<div class="task-item__reason">${escapeHtml(friendlyError(item.error))}</div>` : '';
+        return `<div class="task-item__status">${escapeHtml(item.title || item.url)} · ${escapeHtml(statusMap[item.status] || item.status)}</div>${reason}`;
+      }).join('')
       : '';
     const element = document.createElement('div');
     element.className = 'task-item';
@@ -359,6 +373,25 @@ async function pollTasks() {
 }
 
 function bindEvents() {
+  const cookieInput = $('#cookieContent');
+  const cookieStatus = $('#cookieStatus');
+  const updateCookieStatus = () => {
+    const ready = Boolean(state.cookieContent.trim());
+    cookieStatus.textContent = ready ? '已粘贴 Cookie' : '未粘贴';
+    cookieStatus.classList.toggle('is-ready', ready);
+  };
+  cookieInput.addEventListener('input', () => {
+    state.cookieContent = cookieInput.value;
+    updateCookieStatus();
+  });
+  $('#cookieClearBtn').addEventListener('click', () => {
+    cookieInput.value = '';
+    state.cookieContent = '';
+    updateCookieStatus();
+    toast('已清除 Cookie');
+  });
+  $('#cookieGuideBtn').addEventListener('click', () => showModal('cookieGuideModal'));
+
   $$('.mode-switch__btn').forEach((button) => {
     button.addEventListener('click', () => {
       state.mode = button.dataset.mode;
@@ -373,7 +406,8 @@ function bindEvents() {
     if (!url) return toast('请先粘贴视频链接', true);
     try {
       const result = await api('/api/probe', {
-        method: 'POST', body: JSON.stringify({ url }),
+        method: 'POST',
+        body: JSON.stringify({ url, cookie_content: state.cookieContent || null }),
       });
       state.probe = result;
       renderProbe(result, url);

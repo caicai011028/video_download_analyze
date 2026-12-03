@@ -50,8 +50,32 @@ python -m venv .venv
 | `COMPLIANCE_NOTICE` | 下载区与页脚展示的合规提示文案 |
 | `ALLOW_LOCAL_URLS` | 仅本地测试可设为 `true`，公网必须保持 `false` |
 | `FFMPEG_LOCATION` | ffmpeg 可执行文件目录；合并分离音视频时需要 |
+| `YTDLP_COOKIES_FILE` | 可选兜底：全局 yt-dlp Cookie 文件路径；普通用户无需关心，可在网页粘贴自己的 Cookie |
 | `PROBE_TIMEOUT_SECONDS` / `DOWNLOAD_TIMEOUT_SECONDS` | 解析与下载超时，默认 30 秒 / 1800 秒 |
 | `OPENAI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | 可选智能服务配置 |
+
+### 抖音链接支持
+
+**普通用户使用步骤**
+
+1. 直接粘贴抖音公开视频链接，或带文案的分享文本；系统会自动识别标准链接与 `v.douyin.com`、`vt.douyin.com`、`www.iesdouyin.com/share/video/<数字ID>` 等分享短链。
+2. 点击「解析视频」；公开单视频优先走免 Cookie 自动解析，无需任何配置。
+3. 如果出现“该视频暂不可用，请粘贴你的 Cookie 后重试”，在下载区的「抖音解析」框中粘贴自己的 Cookie，再重新解析或下载。
+
+**如何获取自己的 Cookie**
+
+1. 在浏览器扩展商店安装一个 Cookie 插件，例如 Cookie-Editor 或 cookies.txt。
+2. 打开抖音网页，进入你想保存的视频页面。
+3. 点击插件，选择“复制 Cookie”或“导出为 Netscape 格式”。
+4. 回到本站，把复制的内容粘贴到「抖音解析」输入框。插件复制的 JSON、`k=v; k2=v2` 或 Netscape 文本都可以。
+
+Cookie 只保存在当前页面内存中，不写入 localStorage；服务端只把它写入临时文件供本次解析或下载使用，结束后立即删除。项目不会显示、记录、回显或上传 Cookie 给第三方。刷新页面后需要重新粘贴。
+
+**管理员可选兜底**
+
+如需为所有用户提供一个备用 Cookie，可在 `.env` 配置 `YTDLP_COOKIES_FILE`，指向 Netscape 格式的 `cookies.txt`。该配置仅作为用户未提供 Cookie 时的兜底，普通用户无需关心；修改配置后需重启服务。项目不内置或提交 Cookie 文件（`.gitignore` 已忽略 `cookies.txt` 与 `*.cookies.txt`）。
+
+仅下载你有权保存的内容。本项目只处理公开单视频，不访问登录/私密/付费/主页场景，不实现签名绕过、验证码绕过、指纹伪造，不破解 DRM、付费墙或版权保护机制，也不调用第三方解析服务。
 
 ## Docker 部署
 

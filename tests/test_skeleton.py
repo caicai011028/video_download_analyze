@@ -35,7 +35,7 @@ def test_probe_returns_structured_result(authed_client, monkeypatch):
     monkeypatch.setattr("app.routes.security._resolve_ips", lambda host: ["93.184.216.34"])
     monkeypatch.setattr(
         "app.routes.ytdlp_service.probe",
-        lambda url: ProbeResult(id="abc", title="示例视频"),
+        lambda url, **kwargs: ProbeResult(id="abc", title="示例视频"),
     )
     response = authed_client.post("/api/probe", json={"url": "https://example.com/watch?v=abc"})
     assert response.status_code == 200

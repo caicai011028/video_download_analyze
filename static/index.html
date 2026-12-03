@@ -79,6 +79,19 @@
           <button class="btn btn--primary btn--large" id="batchBtn" type="button"><svg><use href="#i-layers"/></svg> 开始批量下载</button>
         </div>
 
+        <div class="cookie-box">
+          <div class="cookie-box__head">
+            <span><svg><use href="#i-shield"/></svg> 抖音解析</span>
+            <button class="cookie-guide-btn" id="cookieGuideBtn" type="button">怎么获取 Cookie？</button>
+          </div>
+          <p class="cookie-box__hint">公开视频无需 Cookie。如果解析失败，再粘贴你自己的 Cookie 重试。</p>
+          <textarea id="cookieContent" rows="2" placeholder="可选：粘贴从浏览器复制的抖音 Cookie"></textarea>
+          <div class="cookie-box__foot">
+            <span class="cookie-status" id="cookieStatus">未粘贴</span>
+            <button class="btn btn--text btn--small" id="cookieClearBtn" type="button">清除</button>
+          </div>
+        </div>
+
         <p class="compliance" id="complianceNotice"><svg><use href="#i-shield"/></svg> 仅下载你有权保存的内容 · 不破解付费墙与版权保护机制</p>
       </div>
 
@@ -291,6 +304,22 @@
       <input id="vipCodeInput" type="text" placeholder="输入激活码" autocomplete="off" />
       <button class="btn btn--primary btn--block" id="vipSubmit" type="button">立即解锁</button>
       <span class="modal__error" id="vipError"></span>
+    </div>
+  </div>
+
+  <div class="modal" id="cookieGuideModal" hidden>
+    <div class="modal__card">
+      <button class="modal__close" data-close="cookieGuideModal" type="button" aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      <span class="modal__icon"><svg><use href="#i-shield"/></svg></span>
+      <h3>如何获取抖音 Cookie</h3>
+      <ol class="guide-steps">
+        <li>在浏览器扩展商店安装一个 Cookie 插件，例如 Cookie-Editor 或 cookies.txt。</li>
+        <li>打开抖音网页，进入你想保存的视频页面。</li>
+        <li>点击插件，选择“复制 Cookie”或“导出为 Netscape 格式”。</li>
+        <li>回到本站，把复制的内容粘贴到“抖音解析”输入框，再点击解析。</li>
+      </ol>
+      <p class="guide-note">Cookie 只用于本次解析，不会显示、保存或发送给第三方。刷新页面后需要重新粘贴。</p>
+      <button class="btn btn--primary btn--block" data-close="cookieGuideModal" type="button">知道了</button>
     </div>
   </div>
 

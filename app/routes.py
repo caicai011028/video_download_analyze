@@ -80,7 +80,7 @@ def logout(response: Response) -> AuthStatus:
 @router.post("/probe", response_model=ProbeResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy)])
 def probe(payload: ProbeRequest) -> ProbeResult:
     _ = security.validate_media_url(payload.url)
-    return ytdlp_service.probe(payload.url)
+    return ytdlp_service.probe(payload.url, cookie_content=payload.cookie_content)
 
 
 @router.post("/download", response_model=TaskCreated, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy)])
@@ -98,6 +98,7 @@ def download(payload: DownloadRequest) -> TaskCreated:
         with_subtitles=payload.with_subtitles,
         auto_subtitles=payload.auto_subtitles,
         subtitle_langs=payload.subtitle_langs,
+        cookie_content=payload.cookie_content,
     )
     return TaskCreated(task_id=task_id)
 

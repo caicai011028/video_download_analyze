@@ -31,6 +31,7 @@ class _Task:
     with_subtitles: bool = False
     auto_subtitles: bool = False
     subtitle_langs: list[str] = field(default_factory=list)
+    cookie_content: str | None = None
     download_url: str | None = None
     zip_url: str | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -55,10 +56,11 @@ class TaskService:
         with_subtitles: bool = False,
         auto_subtitles: bool = False,
         subtitle_langs: list[str] | None = None,
+        cookie_content: str | None = None,
     ) -> str:
         entries: list[dict[str, str]] = []
         for url in urls:
-            entries.extend(ytdlp_service.flatten(url, playlist_limit))
+            entries.extend(ytdlp_service.flatten(url, playlist_limit, cookie_content=cookie_content))
             if len(entries) >= _MAX_ITEMS:
                 break
         items = [
@@ -77,6 +79,7 @@ class TaskService:
             with_subtitles=with_subtitles,
             auto_subtitles=auto_subtitles,
             subtitle_langs=list(subtitle_langs or []),
+            cookie_content=cookie_content,
         )
         with self._lock:
             self._tasks[task_id] = task
@@ -114,6 +117,7 @@ class TaskService:
                         subtitle_langs=task.subtitle_langs,
                         on_progress=on_progress,
                         should_cancel=task.cancel_event.is_set,
+                        cookie_content=task.cookie_content,
                     )
                     self._set_item(
                         task,
@@ -153,6 +157,7 @@ class TaskService:
                 download_url=f"/api/files/{task_id}" if succeeded else None,
                 zip_url=f"/api/files/{task_id}?archive=1" if len(succeeded) > 1 else None,
             )
+            task.cookie_content = None
 
     def _set_task(self, task: _Task, **updates: object) -> None:
         with task.lock:
