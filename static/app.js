@@ -4,6 +4,7 @@ const state = {
   mode: 'single',
   probe: null,
   selectedFormat: null,
+  defaultFormat: null,
   tasks: new Map(),
   pollTimer: null,
 };
@@ -33,6 +34,82 @@ function formatDuration(seconds) {
   return hours
     ? `${hours}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
     : `${minutes}:${String(rest).padStart(2, '0')}`;
+}
+
+const QUALITY_PROFILES = {
+  bilibili: {
+    name: 'B站', defaultHeight: 1080,
+    labels: { 2160: '4K', 1080: '1080P', 720: '720P', 480: '480P', 360: '360P' },
+  },
+  douyin: {
+    name: '抖音', defaultHeight: 1080,
+    labels: { 2160: '4K', 1080: '1080P', 720: '720P', 480: '480P', 360: '流畅' },
+  },
+  kuaishou: {
+    name: '快手', defaultHeight: 1080,
+    labels: { 2160: '4K', 1080: '1080P', 720: '720P', 480: '高清', 360: '流畅' },
+  },
+  tencent: {
+    name: '腾讯视频', defaultHeight: 1080,
+    labels: { 2160: '4K', 1080: '蓝光 1080P', 720: '超清 720P', 480: '高清 480P', 360: '标清' },
+  },
+  iqiyi: {
+    name: '爱奇艺', defaultHeight: 1080,
+    labels: { 2160: '4K', 1080: '蓝光 1080P', 720: '超清 720P', 480: '高清 480P', 360: '标清' },
+  },
+  youku: {
+    name: '优酷', defaultHeight: 1080,
+    labels: { 2160: '4K', 1080: '蓝光 1080P', 720: '超清 720P', 480: '高清 480P', 360: '标清' },
+  },
+  youtube: {
+    name: 'YouTube', defaultHeight: 720,
+    labels: { 2160: '4K', 1080: '1080p HD', 720: '720p HD', 480: '480p', 360: '360p' },
+  },
+  generic: {
+    name: '通用', defaultHeight: 1080,
+    labels: { 2160: '4K', 1080: '1080P', 720: '720P', 480: '480P', 360: '流畅' },
+  },
+};
+
+function detectPlatform(url) {
+  let host = '';
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return 'generic'; }
+  if (/bilibili\.com|b23\.tv/.test(host)) return 'bilibili';
+  if (/douyin\.com|iesdouyin\.com|snssdk\.com/.test(host)) return 'douyin';
+  if (/kuaishou\.com|chenzhongtech\.com/.test(host)) return 'kuaishou';
+  if (/v\.qq\.com|qq\.com/.test(host)) return 'tencent';
+  if (/iqiyi\.com|qiyi\.com/.test(host)) return 'iqiyi';
+  if (/youku\.com/.test(host)) return 'youku';
+  if (/youtube\.com|youtu\.be/.test(host)) return 'youtube';
+  return 'generic';
+}
+
+function qualityLabel(format, platform) {
+  if (!format.height) {
+    if (format.acodec === 'none' && format.vcodec !== 'none') return '仅视频';
+    if (format.vcodec === 'none' && format.acodec !== 'none') return '仅音频';
+    return '最佳格式';
+  }
+  const labels = QUALITY_PROFILES[platform].labels;
+  if (format.height >= 2160) return labels[2160];
+  if (format.height >= 1080) return labels[1080];
+  if (format.height >= 720) return labels[720];
+  if (format.height >= 480) return labels[480];
+  return labels[360];
+}
+
+function selectPlatformDefaultFormat(formats, platform) {
+  if (!formats.length) return null;
+  const target = QUALITY_PROFILES[platform].defaultHeight;
+  const withAudio = formats.filter((item) => item.height && item.acodec !== 'none');
+  const candidates = withAudio.length ? withAudio : formats.filter((item) => item.height);
+  if (!candidates.length) return formats[0];
+  return [...candidates].sort((a, b) => {
+    const gap = Math.abs(a.height - target) - Math.abs(b.height - target);
+    if (gap) return gap;
+    if ((a.acodec !== 'none') !== (b.acodec !== 'none')) return a.acodec !== 'none' ? -1 : 1;
+    return b.height - a.height;
+  })[0];
 }
 
 let toastTimer = null;
@@ -127,7 +204,9 @@ function requireVip(feature) {
   return false;
 }
 
-function renderProbe(result) {
+function renderProbe(result, url) {
+  const platform = detectPlatform(url || '');
+  const profile = QUALITY_PROFILES[platform];
   $('#previewTitle').textContent = result.title || '未命名视频';
   $('#previewMeta').textContent = [result.uploader, result.id ? `ID ${result.id}` : '']
     .filter(Boolean).join(' · ') || '来源信息暂不可用';
@@ -164,10 +243,12 @@ function renderProbe(result) {
   }
 
   const formats = result.formats || [];
-  const recommended = formats.find((item) => item.height && item.height >= 720 && item.acodec !== 'none')
-    || formats.find((item) => item.height)
-    || formats[0];
-  state.selectedFormat = recommended ? recommended.format_id : null;
+  const platformDefault = selectPlatformDefaultFormat(formats, platform);
+  state.selectedFormat = platformDefault ? platformDefault.format_id : null;
+  state.defaultFormat = state.selectedFormat;
+  $('#formatHint').textContent = platformDefault
+    ? `${profile.name}播放器默认：${qualityLabel(platformDefault, platform)}`
+    : '暂无可用清晰度';
 
   const list = $('#formatList');
   list.innerHTML = '';
@@ -178,16 +259,16 @@ function renderProbe(result) {
     const row = document.createElement('div');
     row.className = `format-row${format.format_id === state.selectedFormat ? ' is-selected' : ''}`;
     row.dataset.format = format.format_id;
-    let label = '最佳格式';
-    if (format.height) label = format.resolution || `${format.height}P`;
-    else if (format.acodec === 'none' && format.vcodec !== 'none') label = '仅视频';
-    else if (format.vcodec === 'none' && format.acodec !== 'none') label = '仅音频';
+    const label = qualityLabel(format, platform);
+    const badge = format.format_id === state.defaultFormat
+      ? '<span class="recommend">默认</span>'
+      : format.height >= 2160 ? `<span class="recommend">${profile.labels[2160]}</span>` : '';
     const size = format.filesize || format.filesize_approx;
     row.innerHTML = `
       <span class="format-row__radio"></span>
       <span class="format-row__main"><b>${escapeHtml(label)} · ${escapeHtml(format.ext || 'mp4').toUpperCase()}</b>
       <small>${escapeHtml(format.vcodec || '-')} / ${escapeHtml(format.acodec || '-')}</small></span>
-      ${format.height && format.height >= 2160 ? '<span class="recommend">4K</span>' : ''}
+      ${badge}
       <span class="format-row__size">${formatBytes(size)}</span>`;
     row.addEventListener('click', () => {
       state.selectedFormat = format.format_id;
@@ -295,10 +376,10 @@ function bindEvents() {
         method: 'POST', body: JSON.stringify({ url }),
       });
       state.probe = result;
-      renderProbe(result);
+      renderProbe(result, url);
       $('#workbench').hidden = false;
       $('#workbench').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      toast('解析完成，请选择清晰度');
+      toast('解析完成，已选中平台默认清晰度');
     } catch (error) {
       toast(error.message, true);
     }
