@@ -181,13 +181,14 @@ def _format_options(aweme_id: str, video: dict[str, Any]) -> list[FormatOption]:
 
 
 def _resolve_play_url(play_addr: dict[str, Any]) -> str:
-    uri = play_addr.get("uri")
-    if not uri or not isinstance(uri, str):
-        direct = _first_url(play_addr)
-        if not direct:
-            raise DouyinUnavailable("作品没有可用播放地址")
+    # 详情接口已为每个码率返回带签名的 url_list，优先使用，避免 ratio=default 强制跳到原画
+    direct = _first_url(play_addr)
+    if direct:
         _ = validate_media_url(direct)
         return direct
+    uri = play_addr.get("uri")
+    if not uri or not isinstance(uri, str):
+        raise DouyinUnavailable("作品没有可用播放地址")
     current = ORIGINAL_PLAY_ENDPOINT
     params = {"video_id": uri, "ratio": "default", "line": "0"}
     try:

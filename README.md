@@ -49,7 +49,7 @@ python -m venv .venv
 | `CLEANUP_INTERVAL_MINUTES` | 过期任务与文件清理周期，默认 60 分钟 |
 | `COMPLIANCE_NOTICE` | 下载区与页脚展示的合规提示文案 |
 | `ALLOW_LOCAL_URLS` | 仅本地测试可设为 `true`，公网必须保持 `false` |
-| `FFMPEG_LOCATION` | ffmpeg 可执行文件目录；合并分离音视频时需要 |
+| `FFMPEG_LOCATION` | 可选：ffmpeg 可执行文件或目录；留空时自动使用系统 PATH 或项目自带的 ffmpeg |
 | `YTDLP_COOKIES_FILE` | 可选兜底：全局 yt-dlp Cookie 文件路径；普通用户无需关心，可在网页粘贴自己的 Cookie |
 | `PROBE_TIMEOUT_SECONDS` / `DOWNLOAD_TIMEOUT_SECONDS` | 解析与下载超时，默认 30 秒 / 1800 秒 |
 | `OPENAI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | 可选智能服务配置 |
@@ -89,7 +89,7 @@ docker compose up -d --build
 
 `docker-compose.yml` 强制要求 `ACCESS_PASSWORD` 和 `SECRET_KEY`，并将 `ALLOW_LOCAL_URLS` 固定为 `false`。服务默认监听 8000 端口，提供 `/healthz` 健康检查。若通过 HTTPS 反向代理访问，请将 `COOKIE_SECURE=true`、`TRUST_PROXY=true`。
 
-本地非 Docker 运行仍可使用 `scripts/start.ps1` 或 `scripts/start.sh`；此时 ffmpeg 需要在本机可用，或通过 `FFMPEG_LOCATION` 指定目录。
+本地非 Docker 运行仍可使用 `scripts/start.ps1` 或 `scripts/start.sh`；项目已自带 ffmpeg，无需额外安装。如需改用自定义 ffmpeg，可通过 `FFMPEG_LOCATION` 指定可执行文件或目录。
 
 ## 接口结构
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -55,6 +56,32 @@ def _env_int(name: str, default: int, minimum: int = 0) -> int:
     return max(minimum, value)
 
 
+def _detect_ffmpeg_location() -> str:
+    """按显式配置、系统 PATH、项目自带 ffmpeg 的顺序探测可执行文件。"""
+    configured = os.getenv("FFMPEG_LOCATION", "").strip()
+    if configured:
+        path = Path(configured).expanduser()
+        if path.is_dir():
+            for name in ("ffmpeg.exe", "ffmpeg"):
+                candidate = path / name
+                if candidate.is_file():
+                    return str(candidate)
+            return ""
+        return str(path)
+
+    system = shutil.which("ffmpeg")
+    if system:
+        return system
+
+    try:
+        import imageio_ffmpeg
+
+        bundled = imageio_ffmpeg.get_ffmpeg_exe()
+        return bundled if bundled and Path(bundled).is_file() else ""
+    except (ImportError, OSError, RuntimeError):
+        return ""
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = os.getenv("APP_NAME", "鲸存 WhaleSave")
@@ -77,7 +104,7 @@ class Settings:
     playlist_limit_max: int = _env_int("PLAYLIST_LIMIT_MAX", 50, 1)
     max_file_size_mb: int = _env_int("MAX_FILE_SIZE_MB", 2048, 1)
     task_ttl_hours: int = _env_int("TASK_TTL_HOURS", 24, 1)
-    ffmpeg_location: str = os.getenv("FFMPEG_LOCATION", "").strip()
+    ffmpeg_location: str = _detect_ffmpeg_location()
     yt_dlp_cookies_file: str = os.getenv("YTDLP_COOKIES_FILE", "").strip()
     probe_timeout_seconds: int = _env_int("PROBE_TIMEOUT_SECONDS", 30, 5)
     download_timeout_seconds: int = _env_int("DOWNLOAD_TIMEOUT_SECONDS", 1800, 60)

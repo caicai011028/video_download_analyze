@@ -8,12 +8,14 @@ import math
 import re
 import subprocess
 import sys
+import threading
+import time
 import uuid
 from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Any, Callable, Iterator
 from urllib.parse import parse_qs, urljoin, urlparse
 
 from fastapi import HTTPException
@@ -27,11 +29,13 @@ ProgressCallback = Callable[[float], None]
 CancelCheck = Callable[[], bool]
 logger = logging.getLogger("whalesave.ytdlp")
 _COOKIE_ERROR = "该视频暂不可用，请粘贴你的 Cookie 后重试"
+_FFMPEG_ERROR = "缺少 ffmpeg，无法合并音视频，请检查 FFMPEG_LOCATION 配置"
 _COOKIE_MAX_LENGTH = 262144
 _NETSCAPE_HEADERS = ("# Netscape HTTP Cookie File", "# HTTP Cookie File")
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _PROGRESS_RE = re.compile(r"\[download\]\s+(\d{1,3}(?:\.\d+)?)%")
+_SPEED_RE = re.compile(r"\bat\s+([\d.]+)\s*(B|KiB|MiB)/s\b", re.I)
 _MAX_FORMATS = 40
 _CONCURRENT_FRAGMENTS = 4
 _DOUYIN_VIDEO_RE = re.compile(r"^https?://(?:www\.)?douyin\.com/video/(\d+)(?:[/?#]|$)")
@@ -42,6 +46,20 @@ _DOUYIN_REDIRECT_HOSTS = {
 }
 _MAX_SHORT_LINK_REDIRECTS = 5
 _SHORT_LINK_TIMEOUT_SECONDS = 10
+_TENCENT_VIDEO_RE = re.compile(
+    r"^https?://v\.qq\.com/x/(?:page|cover/[^/]+)/([A-Za-z0-9]+)(?:\.html)?(?:[/?#]|$)"
+)
+_THUMBNAIL_CHECK_TIMEOUT_SECONDS = 5
+_M3U8_CHECK_TIMEOUT_SECONDS = 10
+_TENCENT_LINE_TIMEOUT_SECONDS = 3
+_TENCENT_PROBE_BYTES = 16384
+_TENCENT_MAX_LINES = 2
+_TENCENT_CONCURRENT_FRAGMENTS = 2
+_MIN_DOWNLOAD_BYTES_PER_SECOND = 32 * 1024
+_SLOW_LINE_LIMIT = 20
+_PROBE_CACHE_TTL_SECONDS = 300
+_PROBE_CACHE_MAX = 20
+_probe_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
 class DownloadError(Exception):
@@ -148,6 +166,12 @@ def cookie_args(cookie_path: Path | None = None, *, allow_global: bool = True) -
     return ["--cookies", str(path)]
 
 
+def _ensure_ffmpeg() -> None:
+    location = settings.ffmpeg_location
+    if not location or not Path(location).is_file():
+        raise HTTPException(status_code=400, detail=_FFMPEG_ERROR)
+
+
 def _base_command(cookie_path: Path | None = None, *, allow_global: bool = True) -> list[str]:
     command = [sys.executable, "-m", "yt_dlp", "--no-warnings", "--no-update", "--socket-timeout", "20"]
     if settings.ffmpeg_location:
@@ -241,7 +265,7 @@ def _friendly_error(stderr: str, url: str) -> str:
         ("unsupported url", "不支持该链接或平台"),
         ("http error 403", "目标站点拒绝访问"),
         ("http error 404", "资源不存在"),
-        ("ffmpeg", "缺少 ffmpeg，无法合并音视频，请检查 FFMPEG_LOCATION 配置"),
+        ("ffmpeg", _FFMPEG_ERROR),
         ("fresh cookies", _COOKIE_ERROR),
         ("timed out", "连接目标站点超时，请稍后重试"),
     )
@@ -259,7 +283,7 @@ def _run_json(
     *,
     cookie_path: Path | None = None,
     allow_global_cookie: bool = True,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     command = _base_command(cookie_path, allow_global=allow_global_cookie) + args + [url]
     try:
         completed = subprocess.run(
@@ -275,7 +299,7 @@ def _run_json(
         raise HTTPException(status_code=504, detail="解析超时，请稍后重试") from exc
     if completed.returncode != 0:
         raise HTTPException(status_code=400, detail=_friendly_error(completed.stderr, url))
-    results: list[dict] = []
+    results: list[dict[str, Any]] = []
     for line in completed.stdout.splitlines():
         try:
             results.append(json.loads(line))
@@ -296,13 +320,19 @@ def _as_int(value: object) -> int | None:
     return None
 
 
-def _to_format(option: dict) -> FormatOption | None:
+def _to_format(option: dict[str, Any], duration: int | None = None) -> FormatOption | None:
     if option.get("vcodec") == "none" and option.get("acodec") == "none":
         return None
     raw_width = option.get("width")
     raw_height = option.get("height")
     height = _as_int(raw_height)
     resolution = f"{raw_width}x{raw_height}" if raw_width and raw_height else None
+    filesize = _as_int(option.get("filesize"))
+    filesize_approx = _as_int(option.get("filesize_approx"))
+    if filesize is None and filesize_approx is None and duration:
+        tbr = option.get("tbr")
+        if isinstance(tbr, (int, float)) and not isinstance(tbr, bool) and tbr > 0:
+            filesize_approx = int(round(float(tbr) * 1000 * duration / 8))
     return FormatOption(
         format_id=str(option.get("format_id") or ""),
         ext=str(option.get("ext") or ""),
@@ -310,11 +340,161 @@ def _to_format(option: dict) -> FormatOption | None:
         height=height,
         vcodec=option.get("vcodec"),
         acodec=option.get("acodec"),
-        filesize=_as_int(option.get("filesize")),
-        filesize_approx=_as_int(option.get("filesize_approx")),
+        filesize=filesize,
+        filesize_approx=filesize_approx,
         protocol=option.get("protocol"),
         note=option.get("format_note"),
     )
+
+
+def _estimate_hls_duration(info: dict[str, Any]) -> int | None:
+    for option in info.get("formats") or []:
+        url = option.get("url")
+        protocol = str(option.get("protocol") or "")
+        if not url or "m3u8" not in protocol:
+            continue
+        try:
+            with httpx.Client(timeout=_M3U8_CHECK_TIMEOUT_SECONDS) as client:
+                response = client.get(str(url), headers=option.get("http_headers") or {})
+        except httpx.HTTPError:
+            continue
+        if response.status_code >= 400:
+            continue
+        durations = [float(value) for value in re.findall(r"#EXTINF:([\d.]+)", response.text)]
+        total = sum(durations)
+        if total > 0:
+            return int(round(total))
+    return None
+
+
+def _is_tencent_url(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower().rstrip(".")
+    return host == "v.qq.com" or host.endswith(".v.qq.com")
+
+
+def _clear_partial_files(target_dir: Path) -> None:
+    for path in target_dir.iterdir():
+        if path.is_file() and (path.name.endswith(".part") or path.name.endswith(".ytdl")):
+            path.unlink(missing_ok=True)
+
+
+def _cache_probe_info(url: str, info: dict[str, Any]) -> None:
+    _probe_cache[url] = (time.monotonic(), info)
+    while len(_probe_cache) > _PROBE_CACHE_MAX:
+        oldest = min(_probe_cache, key=lambda key: _probe_cache[key][0])
+        del _probe_cache[oldest]
+
+
+def _cached_probe_info(url: str) -> dict[str, Any] | None:
+    cached = _probe_cache.get(url)
+    if cached is None:
+        return None
+    timestamp, info = cached
+    if time.monotonic() - timestamp > _PROBE_CACHE_TTL_SECONDS:
+        _probe_cache.pop(url, None)
+        return None
+    return info
+
+
+def _tencent_line_candidates(
+    url: str,
+    format_id: str | None,
+    cookie_path: Path | None,
+    allow_global_cookie: bool,
+) -> list[dict[str, str | float]]:
+    info = _cached_probe_info(url)
+    if info is None:
+        try:
+            infos = _run_json(
+                ["--dump-single-json", "--no-playlist", "--skip-download"],
+                settings.probe_timeout_seconds,
+                url,
+                cookie_path=cookie_path,
+                allow_global_cookie=allow_global_cookie,
+            )
+        except HTTPException:
+            return []
+        if not infos:
+            return []
+        info = infos[0]
+        _cache_probe_info(url, info)
+    options = [item for item in info.get("formats") or [] if item.get("url")]
+    if not options:
+        return []
+    selected = next((item for item in options if str(item.get("format_id")) == format_id), None)
+    if selected is None:
+        selected = max(options, key=lambda item: (item.get("height") or 0, item.get("tbr") or 0))
+    group = str(selected.get("format_id") or "").rsplit("-", 1)[0]
+    candidates = [item for item in options if str(item.get("format_id") or "").startswith(f"{group}-")]
+    if not candidates:
+        candidates = [selected]
+
+    def measure(option: dict[str, Any]) -> dict[str, str | float] | None:
+        manifest_url = str(option["url"])
+        headers = option.get("http_headers") or {}
+        try:
+            with httpx.Client(timeout=_TENCENT_LINE_TIMEOUT_SECONDS, follow_redirects=True) as client:
+                manifest = client.get(manifest_url, headers=headers)
+                if manifest.status_code >= 400:
+                    return None
+                segments = [
+                    line.strip() for line in manifest.text.splitlines()
+                    if line.strip() and not line.startswith("#")
+                ]
+                if not segments:
+                    return None
+                segment_url = urljoin(manifest_url, segments[0])
+                started = time.monotonic()
+                received = 0
+                with client.stream("GET", segment_url, headers=headers) as response:
+                    if response.status_code >= 400:
+                        return None
+                    for chunk in response.iter_bytes(chunk_size=8192):
+                        received += len(chunk)
+                        if received >= _TENCENT_PROBE_BYTES:
+                            break
+                speed = received / max(time.monotonic() - started, 0.001)
+        except (httpx.HTTPError, OSError):
+            return None
+        return {
+            "url": manifest_url,
+            "format_id": str(option.get("format_id") or ""),
+            "speed": speed,
+        }
+
+    measured: list[dict[str, str | float]] = []
+    measured_lock = threading.Lock()
+    candidates = candidates[:_TENCENT_MAX_LINES]
+
+    def worker(option: dict[str, Any]) -> None:
+        item = measure(option)
+        if item:
+            with measured_lock:
+                measured.append(item)
+
+    threads = [threading.Thread(target=worker, args=(option,), daemon=True) for option in candidates]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + _TENCENT_LINE_TIMEOUT_SECONDS * 2
+    while time.monotonic() < deadline and any(thread.is_alive() for thread in threads):
+        time.sleep(0.05)
+    measured.sort(key=lambda item: float(item["speed"]), reverse=True)
+    return measured[:_TENCENT_MAX_LINES]
+
+
+def _tencent_thumbnail(url: str) -> str | None:
+    match = _TENCENT_VIDEO_RE.match(url.strip())
+    if not match:
+        return None
+    video_id = match.group(1)
+    candidate = f"https://puui.qpic.cn/vpic_cover/{video_id}/{video_id}_hz.jpg/0"
+    try:
+        with httpx.Client(timeout=_THUMBNAIL_CHECK_TIMEOUT_SECONDS, follow_redirects=True) as client:
+            response = client.head(candidate)
+    except httpx.HTTPError:
+        return None
+    content_type = str(response.headers.get("content-type", "")).lower()
+    return candidate if response.status_code < 400 and content_type.startswith("image/") else None
 
 
 def probe(url: str, cookie_content: str | None = None) -> ProbeResult:
@@ -330,15 +510,19 @@ def probe(url: str, cookie_content: str | None = None) -> ProbeResult:
             target_url,
             cookie_path=cookie_path,
         )[0]
-    formats = [item for item in (_to_format(fmt) for fmt in info.get("formats") or []) if item is not None]
+    _cache_probe_info(target_url, info)
+    duration = _as_int(info.get("duration")) or _estimate_hls_duration(info)
+    formats = [
+        item for item in (_to_format(fmt, duration) for fmt in info.get("formats") or []) if item is not None
+    ]
     formats.sort(key=lambda item: (item.height or 0, item.filesize or item.filesize_approx or 0), reverse=True)
     if not formats and info.get("format_id"):
         formats.append(FormatOption(format_id=str(info["format_id"]), ext=str(info.get("ext") or "")))
     return ProbeResult(
         id=str(info.get("id") or ""),
         title=str(info.get("title") or "未命名视频")[:200],
-        thumbnail=info.get("thumbnail"),
-        duration=_as_int(info.get("duration")),
+        thumbnail=info.get("thumbnail") or _tencent_thumbnail(target_url),
+        duration=duration,
         uploader=info.get("uploader"),
         description=str(info.get("description") or "")[:1000],
         formats=formats[:_MAX_FORMATS],
@@ -373,6 +557,9 @@ def flatten(url: str, limit: int, cookie_content: str | None = None) -> list[dic
         if not target.startswith(("http://", "https://")):
             target = urljoin(target_url, target)
         entries.append({"url": target, "title": str(info.get("title") or "")[:200]})
+    if len(entries) == 1:
+        # 单条作品保留原始页面地址，否则展开后的直链无法使用页面返回的 format_id
+        return [{"url": target_url, "title": entries[0]["title"]}]
     return entries or [{"url": target_url, "title": ""}]
 
 
@@ -397,6 +584,7 @@ def _run_download(
     if process.stdout is None:
         raise DownloadError("无法读取下载进度")
 
+    slow_streak = 0
     for raw_line in process.stdout:
         line = _clean_line(raw_line)
         tail.append(line)
@@ -404,6 +592,19 @@ def _run_download(
             match = _PROGRESS_RE.search(line)
             if match:
                 on_progress(min(100.0, float(match.group(1))))
+        speed_match = _SPEED_RE.search(line)
+        if speed_match:
+            value = float(speed_match.group(1))
+            unit = speed_match.group(2).lower()
+            bytes_per_second = value * {"b": 1, "kib": 1024, "mib": 1024 * 1024}[unit]
+            slow_streak = slow_streak + 1 if bytes_per_second < _MIN_DOWNLOAD_BYTES_PER_SECOND else 0
+            if slow_streak >= _SLOW_LINE_LIMIT:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                raise DownloadError("线路速度过慢，正在切换")
         candidate = line.strip()
         if "Destination: " in candidate:
             candidate = candidate.split("Destination: ", 1)[1].strip()
@@ -452,6 +653,7 @@ def download_one(
     normalized_cookie = validate_cookie_content(cookie_content)
     download_format = format_id or "bv*+ba/b"
     use_global_cookie = True
+    is_direct_download = False
 
     if format_id and format_id.startswith(douyin_service.DIRECT_PREFIX):
         direct_url = douyin_service.resolve_direct_url(format_id)
@@ -459,30 +661,54 @@ def download_one(
             target_url = direct_url
             download_format = "best"
             use_global_cookie = False
+            is_direct_download = True
         else:
             download_format = "bv*+ba/b"
 
+    if not is_direct_download:
+        _ensure_ffmpeg()
+
     output_template = str(target_dir / "%(autonumber)s_%(title)s.%(ext)s")
+    is_tencent = _is_tencent_url(target_url) and not is_direct_download
     with temporary_cookie_file(normalized_cookie) as cookie_path:
-        command = _base_command(cookie_path, allow_global=use_global_cookie) + [
-            "--no-playlist",
-            "--newline",
-            "--max-filesize",
-            f"{settings.max_file_size_mb}M",
-            "-N",
-            str(_CONCURRENT_FRAGMENTS),
-            "--print",
-            "after_move:filepath",
-            "-o",
-            output_template,
-            "-f",
-            download_format,
-        ]
-        if with_subtitles:
-            command.append("--write-subs")
-        if auto_subtitles:
-            command.append("--write-auto-subs")
-        if subtitle_langs:
-            command.extend(["--sub-langs", ",".join(lang for lang in subtitle_langs if lang)])
-        command.append(target_url)
-        return _run_download(command, target_dir, target_url, on_progress, should_cancel)
+        attempts: list[tuple[str, str]] = [(target_url, download_format)]
+        if is_tencent:
+            if on_progress:
+                on_progress(1)
+            lines = _tencent_line_candidates(target_url, format_id, cookie_path, use_global_cookie)
+            attempts = [(str(line["url"]), "best") for line in lines[:_TENCENT_MAX_LINES]]
+            attempts.append((target_url, download_format))
+        fragments = _TENCENT_CONCURRENT_FRAGMENTS if is_tencent else _CONCURRENT_FRAGMENTS
+
+        for index, (attempt_url, attempt_format) in enumerate(attempts):
+            _clear_partial_files(target_dir)
+            command = _base_command(cookie_path, allow_global=use_global_cookie) + [
+                "--no-playlist",
+                "--newline",
+                "--max-filesize",
+                f"{settings.max_file_size_mb}M",
+                "-N",
+                str(fragments),
+                "-o",
+                output_template,
+                "-f",
+                attempt_format,
+            ]
+            if with_subtitles:
+                command.append("--write-subs")
+            if auto_subtitles:
+                command.append("--write-auto-subs")
+            if subtitle_langs:
+                command.extend(["--sub-langs", ",".join(lang for lang in subtitle_langs if lang)])
+            command.append(attempt_url)
+            try:
+                return _run_download(command, target_dir, attempt_url, on_progress, should_cancel)
+            except DownloadCanceled:
+                raise
+            except DownloadError as exc:
+                if not is_tencent or index >= len(attempts) - 1:
+                    raise
+                logger.info("腾讯视频下载失败，切换线路重试")
+                if on_progress:
+                    on_progress(0)
+        raise DownloadError("下载失败")

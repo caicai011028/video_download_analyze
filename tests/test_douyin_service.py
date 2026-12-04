@@ -75,8 +75,25 @@ def test_extract_aweme_id_from_modal_id():
     assert service.extract_aweme_id(url) == "7710911852628151578"
 
 
-def test_resolve_direct_url(monkeypatch):
+def test_resolve_direct_url_uses_selected_bitrate_url(monkeypatch):
     monkeypatch.setattr(service.httpx, "get", lambda url, **kwargs: _Response(_detail_payload()))
+
+    def fail_client(**_kwargs):
+        raise AssertionError("有 url_list 时不应再请求原画地址")
+
+    monkeypatch.setattr(service.httpx, "Client", fail_client)
+    monkeypatch.setattr(service, "validate_media_url", lambda url: url)
+    url = service.resolve_direct_url("douyin-direct:6961737553342991651:0")
+    assert url == "https://v11.douyinvod.com/video.mp4"
+
+
+def test_resolve_direct_url_falls_back_to_original_when_no_url_list(monkeypatch):
+    payload = _detail_payload()
+    detail = payload["aweme_detail"]
+    for rate in detail["video"]["bit_rate"]:
+        rate["play_addr"].pop("url_list", None)
+    detail["video"]["play_addr"].pop("url_list", None)
+    monkeypatch.setattr(service.httpx, "get", lambda url, **kwargs: _Response(payload))
 
     class FakeClient:
         def __enter__(self):
@@ -97,7 +114,12 @@ def test_resolve_direct_url(monkeypatch):
 
 
 def test_resolve_direct_url_blocks_external_redirect(monkeypatch):
-    monkeypatch.setattr(service.httpx, "get", lambda url, **kwargs: _Response(_detail_payload()))
+    payload = _detail_payload()
+    detail = payload["aweme_detail"]
+    for rate in detail["video"]["bit_rate"]:
+        rate["play_addr"].pop("url_list", None)
+    detail["video"]["play_addr"].pop("url_list", None)
+    monkeypatch.setattr(service.httpx, "get", lambda url, **kwargs: _Response(payload))
 
     class FakeClient:
         def __enter__(self):
