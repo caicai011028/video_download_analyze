@@ -498,6 +498,13 @@ def test_validate_cookie_content_header():
     assert "ttwid\txyz" in normalized
 
 
+def test_validate_cookie_content_header_with_bilibili_domain():
+    normalized = service.validate_cookie_content("SESSDATA=abc; bili_jct=def", ".bilibili.com")
+    assert normalized is not None
+    assert ".bilibili.com\tTRUE\t/\tFALSE\t0\tSESSDATA\tabc" in normalized
+    assert ".bilibili.com\tTRUE\t/\tFALSE\t0\tbili_jct\tdef" in normalized
+
+
 def test_validate_cookie_content_invalid():
     with pytest.raises(HTTPException) as exc_info:
         service.validate_cookie_content("不是 Cookie")

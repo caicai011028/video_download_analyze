@@ -81,7 +81,7 @@ def _cookie_line(name: str, value: str, domain: str = ".douyin.com", path: str =
     return "\t".join([clean(domain), "TRUE", clean(path), "FALSE", "0", clean(name), clean(value)])
 
 
-def validate_cookie_content(content: str | None) -> str | None:
+def validate_cookie_content(content: str | None, domain: str = ".douyin.com") -> str | None:
     """把用户粘贴的 Cookie 文本标准化为 Netscape 格式。"""
     if content is None:
         return None
@@ -111,7 +111,7 @@ def validate_cookie_content(content: str | None) -> str | None:
                 _cookie_line(
                     str(name),
                     str(value),
-                    str(item.get("domain") or ".douyin.com"),
+                    str(item.get("domain") or domain),
                     str(item.get("path") or "/"),
                 )
             )
@@ -125,7 +125,7 @@ def validate_cookie_content(content: str | None) -> str | None:
         for chunk in text.split(";"):
             name, sep, value = chunk.strip().partition("=")
             if sep and name:
-                lines.append(_cookie_line(name, value))
+                lines.append(_cookie_line(name, value, domain))
         if lines:
             return "\n".join((_NETSCAPE_HEADERS[0], *lines))
     logger.info("用户 Cookie 内容无法识别格式")

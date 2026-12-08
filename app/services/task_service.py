@@ -1,6 +1,7 @@
 """内存任务队列：创建、进度聚合、并发控制与取消。"""
 from __future__ import annotations
 
+import logging
 import threading
 import time
 import uuid
@@ -11,11 +12,13 @@ from fastapi import HTTPException
 
 from .. import security
 from ..config import settings
+from ..features.structured_summary.local_catalog import write_metadata
 from ..models import TaskItem, TaskStatus, TaskView
 from . import file_service, ytdlp_service
 
 _MAX_ITEMS = 100
 _PROGRESS_THROTTLE_SECONDS = 0.1
+logger = logging.getLogger("whalesave.tasks")
 
 
 @dataclass
@@ -140,6 +143,15 @@ class TaskService:
                     self._set_item(task, index, status=cast(TaskStatus, "failed"), message=message, error=message)
 
             succeeded = [item for item in task.items if item.status == "done"]
+            if succeeded:
+                try:
+                    write_metadata(
+                        task_id,
+                        [item.url for item in task.items],
+                        succeeded[0].title or "",
+                    )
+                except Exception:
+                    logger.debug("写入 metadata.json 失败: %s", task_id)
             if task.cancel_event.is_set():
                 status = cast(TaskStatus, "canceled")
                 message = "任务已取消"

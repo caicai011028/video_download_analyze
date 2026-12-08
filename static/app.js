@@ -123,9 +123,39 @@ function toast(message, isError = false) {
   toastTimer = setTimeout(() => { element.hidden = true; }, 3600);
 }
 
+function updateCookieStatus() {
+  const status = $('#cookieStatus');
+  if (!status) return;
+  const ready = Boolean(state.cookieContent.trim());
+  status.textContent = ready ? '已粘贴 Cookie' : '未粘贴';
+  status.classList.toggle('is-ready', ready);
+}
+
+function setCookieBoxVisible(visible) {
+  const box = $('#cookieBox');
+  const entry = $('#cookieEntry');
+  if (!box || !entry) return;
+  box.hidden = !visible;
+  entry.hidden = visible;
+  if (!visible) {
+    const input = $('#cookieContent');
+    if (input) input.value = '';
+    state.cookieContent = '';
+    updateCookieStatus();
+  }
+}
+
+function isCookieError(message) {
+  return /Cookie|cookie|暂不可用|YTDLP_COOKIES_FILE|粘贴|sign in to confirm|fresh cookies|登录验证/i.test(String(message || ''));
+}
+
+function showCookieBoxOnError(message) {
+  if (isCookieError(message)) setCookieBoxVisible(true);
+}
+
 function friendlyError(message) {
   const text = String(message || '');
-  if (/Cookie|cookie|暂不可用|YTDLP_COOKIES_FILE|粘贴/.test(text)) {
+  if (isCookieError(text)) {
     return '该视频暂不可用，请粘贴你的 Cookie 后重试';
   }
   return text || '请求失败，请稍后重试';
@@ -238,17 +268,19 @@ function renderProbe(result, url) {
       subtitleRow.appendChild(chip);
     });
   const subtitleSelect = $('#subtitleLang');
-  subtitleSelect.innerHTML = '';
-  const languages = result.subtitles || result.automatic_captions || [];
-  if (!languages.length) {
-    subtitleSelect.innerHTML = '<option value="">暂无可用字幕</option>';
-  } else {
-    languages.forEach((lang) => {
-      const option = document.createElement('option');
-      option.value = lang;
-      option.textContent = lang;
-      subtitleSelect.appendChild(option);
-    });
+  if (subtitleSelect) {
+    subtitleSelect.innerHTML = '';
+    const languages = result.subtitles || result.automatic_captions || [];
+    if (!languages.length) {
+      subtitleSelect.innerHTML = '<option value="">暂无可用字幕</option>';
+    } else {
+      languages.forEach((lang) => {
+        const option = document.createElement('option');
+        option.value = lang;
+        option.textContent = lang;
+        subtitleSelect.appendChild(option);
+      });
+    }
   }
 
   const formats = result.formats || [];
@@ -302,6 +334,7 @@ async function submitDownload(urls) {
         cookie_content: state.cookieContent || null,
       }),
     });
+    setCookieBoxVisible(false);
     state.tasks.set(created.task_id, null);
     $('#queueCard').hidden = false;
     $('#workbench').hidden = false;
@@ -309,6 +342,7 @@ async function submitDownload(urls) {
     startPolling();
     toast('任务已创建，正在排队下载');
   } catch (error) {
+    showCookieBoxOnError(error.message);
     toast(error.message, true);
   }
 }
@@ -327,6 +361,7 @@ function renderTasks() {
     const canCancel = status === 'queued' || status === 'running';
     const detail = view && view.items
       ? view.items.map((item) => {
+        if (item.status === 'failed' && item.error) showCookieBoxOnError(item.error);
         const reason = item.status === 'failed' && item.error
           ? `<div class="task-item__reason">${escapeHtml(friendlyError(item.error))}</div>` : '';
         return `<div class="task-item__status">${escapeHtml(item.title || item.url)} · ${escapeHtml(statusMap[item.status] || item.status)}</div>${reason}`;
@@ -369,28 +404,23 @@ async function pollTasks() {
   if (!active) {
     clearInterval(state.pollTimer);
     state.pollTimer = null;
+    if (typeof window.vlcRefreshTasks === 'function') window.vlcRefreshTasks();
   }
 }
 
 function bindEvents() {
   const cookieInput = $('#cookieContent');
-  const cookieStatus = $('#cookieStatus');
-  const updateCookieStatus = () => {
-    const ready = Boolean(state.cookieContent.trim());
-    cookieStatus.textContent = ready ? '已粘贴 Cookie' : '未粘贴';
-    cookieStatus.classList.toggle('is-ready', ready);
-  };
   cookieInput.addEventListener('input', () => {
     state.cookieContent = cookieInput.value;
     updateCookieStatus();
   });
   $('#cookieClearBtn').addEventListener('click', () => {
-    cookieInput.value = '';
-    state.cookieContent = '';
-    updateCookieStatus();
+    setCookieBoxVisible(false);
     toast('已清除 Cookie');
   });
+  $('#cookieToggleBtn').addEventListener('click', () => setCookieBoxVisible(true));
   $('#cookieGuideBtn').addEventListener('click', () => showModal('cookieGuideModal'));
+  window.whaleShowCookieBox = () => setCookieBoxVisible(true);
 
   $$('.mode-switch__btn').forEach((button) => {
     button.addEventListener('click', () => {
@@ -411,10 +441,12 @@ function bindEvents() {
       });
       state.probe = result;
       renderProbe(result, url);
+      if (typeof window.vlcAutoAnalyze === 'function') window.vlcAutoAnalyze(url);
       $('#workbench').hidden = false;
       $('#workbench').scrollIntoView({ behavior: 'smooth', block: 'start' });
       toast('解析完成，已选中平台默认清晰度');
     } catch (error) {
+      showCookieBoxOnError(error.message);
       toast(error.message, true);
     }
   }));
@@ -514,69 +546,6 @@ function bindEvents() {
       if (event.target === modal) hideModal(modal.id);
     });
   });
-
-  $('#subtitleBtn').addEventListener('click', () => withLoading($('#subtitleBtn'), async () => {
-    const url = $('#urlInput').value.trim();
-    if (!url) {
-      $('#subtitleOut').textContent = '请先解析一个视频，或粘贴视频链接。';
-      return;
-    }
-    try {
-      const result = await api('/api/subtitles', {
-        method: 'POST',
-        body: JSON.stringify({ url, langs: ['zh', 'zh-Hans', 'zh-CN', 'en'], auto: true, max_lines: 80 }),
-      });
-      const tracks = result.tracks || [];
-      if (!tracks.length) {
-        $('#subtitleOut').textContent = result.notice || '未找到可用字幕。';
-        return;
-      }
-      const select = $('#subtitleLang');
-      select.innerHTML = '';
-      tracks.forEach((track) => {
-        const option = document.createElement('option');
-        option.value = track.language;
-        option.textContent = `${track.language}${track.auto_generated ? '（自动）' : ''}`;
-        select.appendChild(option);
-      });
-      $('#subtitleOut').textContent = tracks.map((track) => {
-        const label = `${track.language}${track.auto_generated ? '（自动字幕）' : ''}`;
-        return `${label}\n${track.lines.slice(0, 5).join('\n')}`;
-      }).join('\n\n');
-    } catch (error) {
-      $('#subtitleOut').textContent = error.message;
-    }
-  }));
-
-  $('#summaryBtn').addEventListener('click', () => withLoading($('#summaryBtn'), async () => {
-    if (!requireVip('AI 视频总结')) return;
-    const text = $('#summaryText').value.trim();
-    if (!text) return toast('请输入视频链接或字幕文本', true);
-    try {
-      const isUrl = /^https?:\/\//i.test(text);
-      const result = await api('/api/summary', {
-        method: 'POST', body: JSON.stringify(isUrl ? { url: text } : { text }),
-      });
-      $('#summaryOut').textContent = [result.summary, result.notice].filter(Boolean).join('\n\n') || '暂无摘要';
-    } catch (error) {
-      $('#summaryOut').textContent = error.message;
-    }
-  }));
-
-  $('#translateBtn').addEventListener('click', () => withLoading($('#translateBtn'), async () => {
-    if (!requireVip('字幕翻译')) return;
-    const text = $('#translateText').value.trim();
-    if (!text) return toast('请输入需要翻译的字幕', true);
-    try {
-      const result = await api('/api/translate', {
-        method: 'POST',
-        body: JSON.stringify({ text, target_lang: $('#targetLang').value }),
-      });
-      $('#translateOut').textContent = [result.translated, result.notice].filter(Boolean).join('\n\n') || '暂无译文';
-    } catch (error) {
-      $('#translateOut').textContent = error.message;
-    }
-  }));
 
   $$('.mobile-bar [data-scroll]').forEach((button) => {
     button.addEventListener('click', () => {

@@ -1,0 +1,45 @@
+- step: 打开首页
+  action: goto
+  url: http://localhost:8000/
+- step: 确认学习工具区标题
+  assert:
+    text: 视频学习工具
+- step: 确认视频总结摘要卡片
+  assert:
+    text: 视频总结摘要
+- step: 确认字幕/转录文本卡片
+  assert:
+    text: 字幕 / 转录文本
+- step: 确认思维导图卡片
+  assert:
+    text: 思维导图可视化
+- step: 确认 AI 问答卡片
+  assert:
+    text: AI 问答
+- step: 确认旧 B站视频总结已不再出现
+  assert_not:
+    text: B站视频总结
+- step: 确认翻译入口已移除
+  assert_not:
+    text: 字幕翻译
+- step: 确认视频平台 Cookie 输入框
+  assert:
+    text: 视频平台 Cookie
+- step: 确认学习分析可使用 B站 Cookie
+  assert:
+    text: B站 / 抖音 Cookie
+- step: 解析视频后四卡片自动分析
+  action: click
+  selector: '#probeBtn'
+  assert_any:
+    - 正在生成分析结果…
+    - 核心要点
+    - 当前任务没有可展示的字幕
+    - 该视频字幕需要登录
+    - 当前使用 B站 AI 字幕
+- step: 分析完成后确认结果分区
+  assert_any:
+    - 核心要点
+    - 章节导航
+    - 当前任务没有可展示的字幕
+    - 本地也未找到该链接对应的字幕任务

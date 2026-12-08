@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import settings
+from .features.structured_summary import install as install_structured_summary
 from .routes import router as api_router
 from .services.task_service import task_service
 
@@ -79,6 +80,7 @@ def healthz() -> dict[str, str]:
 
 
 app.include_router(api_router)
+install_structured_summary(app)
 
 static_dir = settings.base_dir / "static"
 static_dir.mkdir(parents=True, exist_ok=True)

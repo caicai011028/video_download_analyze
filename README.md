@@ -75,7 +75,7 @@ Cookie 只保存在当前页面内存中，不写入 localStorage；服务端只
 
 如需为所有用户提供一个备用 Cookie，可在 `.env` 配置 `YTDLP_COOKIES_FILE`，指向 Netscape 格式的 `cookies.txt`。该配置仅作为用户未提供 Cookie 时的兜底，普通用户无需关心；修改配置后需重启服务。项目不内置或提交 Cookie 文件（`.gitignore` 已忽略 `cookies.txt` 与 `*.cookies.txt`）。
 
-仅下载你有权保存的内容。本项目只处理公开单视频，不访问登录/私密/付费/主页场景，不实现签名绕过、验证码绕过、指纹伪造，不破解 DRM、付费墙或版权保护机制，也不调用第三方解析服务。
+仅下载你有权保存的内容。本项目只处理公开单视频，不访问登录/私密/付费/主页场景，不实现签名绕过、验证码绕过、指纹伪造，不破解 DRM、付费墙或版权保护机制，也不调用第三方解析服务。B 站字幕读取仅调用官方公开字幕轨道接口、只取字幕正文，不读取弹幕内容。
 
 ## Docker 部署
 
@@ -125,3 +125,9 @@ docker compose up -d --build
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```
+
+## 专题文档
+
+- [视频下载功能总结](docs/video-download-summary.md)：架构调用链、三平台适配、配置产物、安全边界与测试覆盖
+- [B 站视频结构化总结扩展](docs/structured-summary.md)：字幕来源顺序、总结接口与异步任务配置
+- [视频学习工具](docs/video-learning-workbench.md)：四个学习卡片、字幕来源与本地任务元数据

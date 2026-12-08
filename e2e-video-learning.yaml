@@ -1,0 +1,42 @@
+- step: 打开首页
+  action: goto
+  url: http://localhost:8000/
+- step: 确认学习工具区域标题
+  assert:
+    text: 视频学习工具
+- step: 确认四张学习卡片
+  assert_any:
+    - 视频总结摘要
+    - 字幕 / 转录文本
+    - 思维导图可视化
+    - AI 问答
+- step: 确认本地字幕任务下拉框
+  assert_any:
+    - 选择本地字幕任务…
+    - 未发现含 VTT/SRT 的下载任务
+- step: 确认总结卡片工具条
+  assert_any:
+    - 复制 MD
+    - 下载 MD
+- step: 确认字幕卡片导出按钮
+  assert_any:
+    - 下载 TXT
+    - 下载 SRT
+- step: 确认导图与问答导出按钮
+  assert_any:
+    - 下载大纲
+    - 导出 MD
+    - 导出 JSON
+- step: 确认问答预设问题
+  assert:
+    text: 试试问：
+- step: 确认未分析时的问答状态
+  assert_any:
+    - 尚未分析视频，无法提问。
+    - 上下文已就绪，可开始提问。
+- step: 确认旧版文案已移除
+  assert_not:
+    text: AI 学习问答
+- step: 确认旧版本地字幕状态栏已移除
+  assert_not:
+    text: 仅读取本地 VTT / SRT 字幕 · 不读取弹幕文件

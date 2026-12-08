@@ -7,6 +7,7 @@
   <title>鲸存 WhaleSave · 视频下载，一键保存到本地</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M16 7v12m0 0 5-5m-5 5-5-5M8 23h16' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/css/video-learning-cards.css" />
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true">
@@ -69,9 +70,12 @@
         <div class="input-row" id="singleRow">
           <label class="input-wrap">
             <svg><use href="#i-link"/></svg>
-            <input id="urlInput" type="url" inputmode="url" autocomplete="off" placeholder="粘贴视频链接，支持 YouTube / B站 / X 等数千平台" />
+            <input id="urlInput" type="url" inputmode="url" autocomplete="off" placeholder="粘贴视频链接，支持 YouTube / B站 平台" />
           </label>
           <button class="btn btn--primary btn--large" id="probeBtn" type="button"><svg><use href="#i-download"/></svg> 解析视频</button>
+        </div>
+        <div class="cookie-entry" id="cookieEntry">
+          <button class="btn btn--text btn--small" id="cookieToggleBtn" type="button">需要 Cookie？</button>
         </div>
 
         <div class="batch-row" id="batchRow" hidden>
@@ -79,13 +83,13 @@
           <button class="btn btn--primary btn--large" id="batchBtn" type="button"><svg><use href="#i-layers"/></svg> 开始批量下载</button>
         </div>
 
-        <div class="cookie-box">
+        <div class="cookie-box" id="cookieBox" hidden>
           <div class="cookie-box__head">
-            <span><svg><use href="#i-shield"/></svg> 抖音解析</span>
+            <span><svg><use href="#i-shield"/></svg> 视频平台 Cookie</span>
             <button class="cookie-guide-btn" id="cookieGuideBtn" type="button">怎么获取 Cookie？</button>
           </div>
-          <p class="cookie-box__hint">公开视频无需 Cookie。如果解析失败，再粘贴你自己的 Cookie 重试。</p>
-          <textarea id="cookieContent" rows="2" placeholder="可选：粘贴从浏览器复制的抖音 Cookie"></textarea>
+          <p class="cookie-box__hint">公开视频无需 Cookie。B站登录字幕（含 AI 字幕）或抖音解析失败时，可粘贴自己的 Cookie 重试。</p>
+          <textarea id="cookieContent" rows="2" placeholder="可选：粘贴从浏览器复制的 B站 / 抖音 Cookie"></textarea>
           <div class="cookie-box__foot">
             <span class="cookie-status" id="cookieStatus">未粘贴</span>
             <button class="btn btn--text btn--small" id="cookieClearBtn" type="button">清除</button>
@@ -227,35 +231,46 @@
 
     <section class="section container" id="smart">
       <div class="section__head">
-        <span class="eyebrow">SMART TOOLS</span>
-        <h2>字幕、总结、翻译，一站式</h2>
-        <p>当前为接口联调版本，智能服务配置后即可获得完整结果。</p>
+        <span class="eyebrow">LEARNING TOOLS</span>
+        <h2>视频学习工具</h2>
+        <p>解析后自动基于在线字幕生成总结、字幕时间轴、思维导图与 AI 问答；失败时回退本地字幕。</p>
       </div>
-      <div class="tool-grid">
-        <article class="card tool-card">
-          <span class="tool-card__icon"><svg><use href="#i-subs"/></svg></span>
-          <h3>字幕提取</h3>
-          <p>从已解析视频中挑选字幕语言，后续可直接下载对照。</p>
-          <select id="subtitleLang"><option value="">暂无可用字幕</option></select>
-          <button class="btn btn--outline btn--block" id="subtitleBtn" type="button">查看字幕语言</button>
-          <div class="tool-output" id="subtitleOut">先解析一个视频，即可看到字幕语言。</div>
-        </article>
-        <article class="card tool-card">
+      <div class="tool-grid vlc-grid">
+        <article class="card tool-card vlc-card vlc-card--summary" data-card="summary">
+          <span class="vlc-tag">P0 核心</span>
           <span class="tool-card__icon"><svg><use href="#i-spark"/></svg></span>
-          <h3>视频总结</h3>
-          <p>粘贴视频链接或字幕文本，生成要点摘要。</p>
-          <textarea id="summaryText" rows="3" placeholder="粘贴视频链接或字幕文本…"></textarea>
-          <button class="btn btn--outline btn--block" id="summaryBtn" type="button">生成总结</button>
-          <div class="tool-output" id="summaryOut">摘要会显示在这里。</div>
+          <h3>视频总结摘要</h3>
+          <p>概述、核心要点与带时间戳章节，一眼看懂整个视频。</p>
+          <div class="tool-output vlc-out" data-role="out">解析视频后自动生成总结。</div>
         </article>
-        <article class="card tool-card">
+
+        <article class="card tool-card vlc-card" data-card="transcript">
+          <span class="tool-card__icon"><svg><use href="#i-subs"/></svg></span>
+          <h3>字幕 / 转录文本</h3>
+          <p>带时间戳的字幕全文，支持搜索与跳转源视频对应位置。</p>
+          <div class="tool-output vlc-out" data-role="out">分析后展示带时间戳的字幕文本。</div>
+        </article>
+
+        <article class="card tool-card vlc-card" data-card="mindmap">
           <span class="tool-card__icon"><svg><use href="#i-layers"/></svg></span>
-          <h3>字幕翻译</h3>
-          <p>原文与译文对照，语言不再成为收藏的门槛。</p>
-          <textarea id="translateText" rows="3" placeholder="粘贴需要翻译的字幕文本…"></textarea>
-          <select id="targetLang"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option></select>
-          <button class="btn btn--outline btn--block" id="translateBtn" type="button">翻译字幕</button>
-          <div class="tool-output" id="translateOut">译文会显示在这里。</div>
+          <h3>思维导图可视化</h3>
+          <p>按章节与要点生成树状导图，点击节点可展开或收起。</p>
+          <div class="tool-output vlc-out" data-role="out">分析后生成可折叠思维导图。</div>
+        </article>
+
+        <article class="card tool-card vlc-card" data-card="qa">
+          <span class="tool-card__icon"><svg><use href="#i-spark"/></svg></span>
+          <h3>AI 问答</h3>
+          <p>先分析视频建立上下文，再针对内容连续提问。</p>
+          <div class="vlc-chat" data-role="chat">
+            <div class="vlc-chat__msgs" data-role="msgs"><div class="vlc-chat__empty">先分析视频，再开始提问。</div></div>
+            <div class="vlc-chat__bar">
+              <input class="vlc-chat__q" data-role="question" type="text" placeholder="针对视频内容提问…" />
+              <button class="btn btn--primary btn--small vlc-chat__send" data-role="send" type="button" disabled>发送</button>
+              <button class="btn btn--text btn--small vlc-chat__clear" data-role="clear" type="button">清空</button>
+            </div>
+          </div>
+          <div class="tool-output vlc-out vlc-qa-status" data-role="out">尚未分析视频，无法提问。</div>
         </article>
       </div>
     </section>
@@ -267,7 +282,7 @@
       </div>
       <div class="faq-list">
         <details><summary>支持哪些平台？</summary><p>基于 yt-dlp 能力，支持 YouTube、B站、X 等数千站点。个别平台需要登录或存在访问限制，页面会给出明确提示。</p></details>
-        <details><summary>需要登录平台账号吗？</summary><p>公开视频通常不需要。网站不提供 Cookie 上传入口，也不内置任何账号凭据，请自行确认链接的可访问范围。</p></details>
+        <details><summary>需要登录平台账号吗？</summary><p>公开视频通常不需要。B站登录字幕可临时粘贴自己的 Cookie；网站不保存 Cookie，也不内置任何账号凭据，请自行确认链接的可访问范围。</p></details>
         <details><summary>手机上怎么保存到本地？</summary><p>用手机浏览器打开本网站，解析并下载后，在系统下载记录中打开文件即可保存或分享。</p></details>
         <details><summary>下载的内容可以商用吗？</summary><p>请遵守原平台条款和版权法规。本工具仅帮助你保存有权保存的内容，不用于绕过付费、授权或版权保护机制。</p></details>
       </div>
@@ -311,14 +326,14 @@
     <div class="modal__card">
       <button class="modal__close" data-close="cookieGuideModal" type="button" aria-label="关闭"><svg><use href="#i-close"/></svg></button>
       <span class="modal__icon"><svg><use href="#i-shield"/></svg></span>
-      <h3>如何获取抖音 Cookie</h3>
+      <h3>如何获取视频平台 Cookie</h3>
       <ol class="guide-steps">
         <li>在浏览器扩展商店安装一个 Cookie 插件，例如 Cookie-Editor 或 cookies.txt。</li>
-        <li>打开抖音网页，进入你想保存的视频页面。</li>
+        <li>打开对应的 B站 或抖音网页并登录你的账号。</li>
         <li>点击插件，选择“复制 Cookie”或“导出为 Netscape 格式”。</li>
-        <li>回到本站，把复制的内容粘贴到“抖音解析”输入框，再点击解析。</li>
+        <li>回到本站，把复制的内容粘贴到“视频平台 Cookie”输入框，再解析视频。</li>
       </ol>
-      <p class="guide-note">Cookie 只用于本次解析，不会显示、保存或发送给第三方。刷新页面后需要重新粘贴。</p>
+      <p class="guide-note">Cookie 只用于本次解析和学习分析，不会显示、保存或发送给第三方。刷新页面后需要重新粘贴。</p>
       <button class="btn btn--primary btn--block" data-close="cookieGuideModal" type="button">知道了</button>
     </div>
   </div>
@@ -332,5 +347,6 @@
   </div>
 
   <script src="/app.js"></script>
+  <script src="/js/video-learning-cards.js"></script>
 </body>
 </html>
