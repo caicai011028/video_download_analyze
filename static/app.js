@@ -1,6 +1,6 @@
 const state = {
   config: null,
-  vip: localStorage.getItem('whalesave_vip') === '1',
+  vip: false,
   mode: 'single',
   probe: null,
   selectedFormat: null,
@@ -219,9 +219,7 @@ async function checkAuth() {
 async function loadConfig() {
   try {
     state.config = await api('/api/config');
-    if (state.config.vip_demo_code) {
-      $('#demoCode').textContent = state.config.vip_demo_code;
-    }
+    if ($('#demoCode')) $('#demoCode').textContent = '请在官网登录购买 Pro 会员';
     if (state.config.compliance_notice) {
       const notice = $('#complianceNotice');
       const icon = notice.querySelector('svg');
@@ -519,24 +517,14 @@ function bindEvents() {
   ['vipNavBtn', 'vipBtn'].forEach((id) => {
     $('#' + id).addEventListener('click', () => {
       if (state.vip) return toast('Pro 权益已激活');
-      $('#vipFeatureHint').textContent = '输入下方演示激活码即可体验全部 Pro 权益';
+      $('#vipFeatureHint').textContent = '请使用新版页面登录并购买 Pro 会员';
       showModal('vipModal');
     });
   });
 
-  $('#vipSubmit').addEventListener('click', () => withLoading($('#vipSubmit'), async () => {
-    $('#vipError').textContent = '';
-    const expected = state.config && state.config.vip_demo_code ? state.config.vip_demo_code : 'WHALE-PRO-2026';
-    if ($('#vipCodeInput').value.trim().toUpperCase() !== expected.toUpperCase()) {
-      $('#vipError').textContent = '激活码不正确，请查看弹窗中的演示激活码';
-      return;
-    }
-    state.vip = true;
-    localStorage.setItem('whalesave_vip', '1');
-    updateVipUI();
-    hideModal('vipModal');
-    toast('Pro 体验已解锁');
-  }));
+  $('#vipSubmit').addEventListener('click', () => {
+    $('#vipError').textContent = '旧版演示前端已停用会员激活码，请使用新版页面（frontend/dist）登录购买 Pro 会员。';
+  });
 
   $$('[data-close]').forEach((button) => {
     button.addEventListener('click', () => hideModal(button.dataset.close));

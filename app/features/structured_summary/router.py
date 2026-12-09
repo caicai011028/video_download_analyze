@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 
 from ... import security as core_security
+from ...features.membership import deps as membership_deps
 from ...services import file_service, task_service, ytdlp_service
 from . import security as summary_security
 from .config import config
@@ -35,7 +36,7 @@ def get_summary_config() -> StructuredSummaryConfigView:
 @router.post(
     "/structured",
     response_model=StructuredSummaryResponse,
-    dependencies=[Depends(core_security.require_auth), Depends(core_security.rate_limit_heavy)],
+    dependencies=[Depends(core_security.require_auth), Depends(core_security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)],
 )
 def structured_summary(payload: StructuredSummaryRequest) -> StructuredSummaryResponse:
     if bool(payload.url) == bool(payload.download_task_id):

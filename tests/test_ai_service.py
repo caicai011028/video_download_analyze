@@ -192,18 +192,18 @@ def test_summary_endpoint_uses_local_fallback(authed_client):
     assert response.json()["source"] == "local"
 
 
-def test_translate_endpoint_uses_local_fallback(authed_client):
-    response = authed_client.post(
+def test_translate_endpoint_uses_local_fallback(vip_client):
+    response = vip_client.post(
         "/api/translate", json={"text": "你好世界", "target_lang": "en"}
     )
     assert response.status_code == 200
     assert response.json()["translated"] == "你好世界"
 
 
-def test_subtitles_endpoint_returns_notice_when_empty(authed_client, monkeypatch):
+def test_subtitles_endpoint_returns_notice_when_empty(vip_client, monkeypatch):
     monkeypatch.setattr("app.routes.security._resolve_ips", lambda host: ["93.184.216.34"])
     monkeypatch.setattr("app.routes.ai_service.fetch_subtitles", lambda *args, **kwargs: [])
-    response = authed_client.post("/api/subtitles", json={"url": "https://example.com/v"})
+    response = vip_client.post("/api/subtitles", json={"url": "https://example.com/v"})
     assert response.status_code == 200
     assert response.json()["tracks"] == []
     assert response.json()["notice"]

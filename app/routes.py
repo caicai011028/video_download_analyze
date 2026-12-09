@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
 from . import security
+from .features.membership import deps as membership_deps
 from .services import ai_service, file_service, ytdlp_service
 from .services.task_service import task_service
 from .config import settings
@@ -31,6 +32,16 @@ from .models import (
 router = APIRouter(prefix="/api", dependencies=[Depends(security.rate_limit)])
 
 
+def _require_vip_for_download(
+    payload: DownloadRequest,
+    user=Depends(membership_deps.get_current_user),
+) -> None:
+    """下载参数中任一 Pro 特性都要 VIP：多链接、播放列表、字幕、指定清晰度。"""
+    if len(payload.urls) == 1 and not payload.with_subtitles and not payload.auto_subtitles and not payload.format_id:
+        return
+    membership_deps.require_vip(user)
+
+
 @router.get("/config", response_model=PublicConfig)
 def get_config() -> PublicConfig:
     return PublicConfig(
@@ -40,7 +51,6 @@ def get_config() -> PublicConfig:
         max_file_size_mb=settings.max_file_size_mb,
         playlist_limit_max=settings.playlist_limit_max,
         ai_enabled=bool(settings.ai_api_key),
-        vip_demo_code=settings.vip_demo_code,
         compliance_notice=settings.compliance_notice,
     )
 
@@ -83,7 +93,7 @@ def probe(payload: ProbeRequest) -> ProbeResult:
     return ytdlp_service.probe(payload.url, cookie_content=payload.cookie_content)
 
 
-@router.post("/download", response_model=TaskCreated, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy)])
+@router.post("/download", response_model=TaskCreated, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy), Depends(_require_vip_for_download)])
 def download(payload: DownloadRequest) -> TaskCreated:
     if len(payload.urls) > settings.max_batch_urls:
         raise HTTPException(status_code=400, detail=f"单次最多提交 {settings.max_batch_urls} 个链接")
@@ -119,7 +129,15 @@ def cancel_task(task_id: str) -> TaskView:
     return view
 
 
-@router.get("/files/{task_id}", dependencies=[Depends(security.require_auth)])
+def _require_vip_for_archive(
+    archive: bool = False,
+    user=Depends(membership_deps.get_current_user),
+) -> None:
+    if archive:
+        membership_deps.require_vip(user)
+
+
+@router.get("/files/{task_id}", dependencies=[Depends(security.require_auth), Depends(_require_vip_for_archive)])
 def get_file(task_id: str, archive: bool = False) -> FileResponse:
     _ = file_service.validate_task_id(task_id)
     files = file_service.list_files(task_id)
@@ -138,7 +156,7 @@ def get_file(task_id: str, archive: bool = False) -> FileResponse:
     )
 
 
-@router.post("/subtitles", response_model=SubtitleResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy)])
+@router.post("/subtitles", response_model=SubtitleResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy), Depends(membership_deps.require_vip)])
 def subtitles(payload: SubtitleRequest) -> SubtitleResult:
     url = payload.url
     if url:
@@ -158,14 +176,14 @@ def subtitles(payload: SubtitleRequest) -> SubtitleResult:
     )
 
 
-@router.post("/summary", response_model=SummaryResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy)])
+@router.post("/summary", response_model=SummaryResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)])
 def summary(payload: SummaryRequest) -> SummaryResult:
     if payload.url:
         _ = security.validate_media_url(payload.url)
     return ai_service.summarize(payload.url, payload.task_id, payload.text, payload.max_length)
 
 
-@router.post("/translate", response_model=TranslateResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy)])
+@router.post("/translate", response_model=TranslateResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy), Depends(membership_deps.require_vip)])
 def translate(payload: TranslateRequest) -> TranslateResult:
     return ai_service.translate(payload.text, payload.target_lang, payload.source_lang)
 

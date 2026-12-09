@@ -26,11 +26,20 @@ services:
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       AI_BASE_URL: "${AI_BASE_URL:-https://api.openai.com/v1}"
       AI_MODEL: "${AI_MODEL:-gpt-4o-mini}"
-      VIP_DEMO_CODE: "${VIP_DEMO_CODE:-WHALE-PRO-2026}"
+      PAYMENT_MODE: "${PAYMENT_MODE:-mock}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:-}"
+      JWT_TTL_DAYS: "${JWT_TTL_DAYS:-30}"
+      DATABASE_PATH: "${DATABASE_PATH:-/app/data/whalesave.db}"
+      FREE_DAILY_SUMMARY_LIMIT: "${FREE_DAILY_SUMMARY_LIMIT:-10}"
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-}"
+      STRIPE_SECRET_KEY: "${STRIPE_SECRET_KEY:-}"
+      STRIPE_WEBHOOK_SECRET: "${STRIPE_WEBHOOK_SECRET:-}"
+      STRIPE_PRICE_ID_CNY9: "${STRIPE_PRICE_ID_CNY9:-}"
       COMPLIANCE_NOTICE: "${COMPLIANCE_NOTICE:-仅下载你有权保存的内容 · 不破解付费墙与版权保护机制}"
     volumes:
       - ./downloads:/app/downloads
       - ./tmp:/app/tmp
+      - ./data:/app/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 30s

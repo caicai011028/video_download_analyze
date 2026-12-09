@@ -2,7 +2,7 @@
 
 一个轻量的视频下载工作台：Vue3 前端 + FastAPI 后端 + yt-dlp 封装，无数据库，可本地运行或部署到公网服务器。
 
-> 当前阶段：下载核心与智能工具已完成（字幕提取、总结、翻译及本地降级，会员演示交互）。剩余 Docker 部署与安全加固、端到端验收。
+> 当前阶段：下载核心与智能工具已完成（字幕提取、总结、翻译及本地降级）；已接入 SQLite 用户账号 + Stripe 会员购买，支持完全离线的 Mock 支付测试。剩余端到端验收与真实收款配置。
 
 ## 快速启动
 
@@ -75,6 +75,11 @@ npm run build
 | `YTDLP_COOKIES_FILE` | 可选兜底：全局 yt-dlp Cookie 文件路径；普通用户无需关心，可在网页粘贴自己的 Cookie |
 | `PROBE_TIMEOUT_SECONDS` / `DOWNLOAD_TIMEOUT_SECONDS` | 解析与下载超时，默认 30 秒 / 1800 秒 |
 | `OPENAI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | 可选智能服务配置 |
+| `PAYMENT_MODE` | `mock`（默认，离线测试）或 `stripe`（真实支付） |
+| `JWT_SECRET_KEY` / `JWT_TTL_DAYS` | JWT 签名密钥与有效期（天） |
+| `DATABASE_PATH` | SQLite 数据库路径，默认 `data/whalesave.db` |
+| `FREE_DAILY_SUMMARY_LIMIT` | 免费用户每日 AI 总结次数，默认 10 |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID_CNY9` | 真实 Stripe 支付必填 |
 
 ### 抖音链接支持
 
@@ -130,8 +135,18 @@ docker compose up -d --build
 | POST | `/api/subtitles` | 从视频提取字幕轨道与文本片段 |
 | POST | `/api/summary` | 视频总结；未配置智能服务时使用本地抽取式摘要 |
 | POST | `/api/translate` | 字幕翻译；未配置智能服务时返回原文对照并给出提示 |
+| POST | `/api/membership/register` | 邮箱密码注册账号并设置 JWT Cookie |
+| POST | `/api/membership/login` | 邮箱密码登录 |
+| POST | `/api/membership/logout` | 退出会员账号 |
+| GET | `/api/membership/me` | 当前登录用户 |
+| GET | `/api/membership/status` | VIP 状态、支付模式、今日剩余总结次数 |
+| POST | `/api/membership/checkout` | 创建 Stripe / Mock 结账会话 |
+| POST | `/api/membership/webhook` | Stripe 支付回调（验签 + 幂等） |
+| POST | `/api/membership/mock/confirm` | 离线模拟支付成功（仅 Mock 模式） |
 
-智能接口优先调用 OpenAI 兼容的 `/chat/completions`；未配置 `OPENAI_API_KEY` 或调用失败时自动降级，并在响应 `notice` 中明确说明。会员权益为前端演示状态（localStorage + 演示激活码），不接入真实支付。
+智能接口优先调用 OpenAI 兼容的 `/chat/completions`；未配置 `OPENAI_API_KEY` 或调用失败时自动降级，并在响应 `notice` 中明确说明。
+
+会员体系使用 SQLite 持久化用户与订单，JWT（HttpOnly Cookie）标识登录态。Pro 会员为 ¥9.9 人民币永久买断，通过 Stripe Checkout Session 一次性支付，webhook 验签 + 幂等开通。批量下载、播放列表、指定清晰度、字幕提取、翻译为 Pro 专属；免费用户每日 10 次 AI 总结。`PAYMENT_MODE=mock`（默认）可在无外网、无密钥的情况下完整测试支付与权益开通流程。详见 [Stripe 会员支付说明](docs/stripe-payment.md)。
 
 ## 安全边界
 
@@ -140,6 +155,8 @@ docker compose up -d --build
 - 双层进程内滑动窗口限流：全接口默认 60 次/分钟，解析/下载/字幕/智能接口额外 20 次/分钟。
 - 下载任务限制并发数、单文件大小、播放列表条数与任务有效期；过期任务与文件在启动时和运行期间定期清理。
 - 文件名安全化处理，文件访问只通过任务 ID 与后端生成的下载链接完成。
+- 会员密码使用 PBKDF2-HMAC-SHA256 + 随机 salt，JWT 有效期 30 天并存放 HttpOnly + SameSite=Lax Cookie，与站点访问密码密钥域分离。
+- Stripe webhook 强制验签、校验币种与金额（CNY 990 分），通过 `processed_events` 与订单状态条件更新保证幂等，不重复付款也不重复开通。
 - 合规提示由 `COMPLIANCE_NOTICE` 配置并下发到前端下载区与页脚；不内置任何平台 Cookie，不破解 DRM、付费墙或版权保护机制。请仅下载有权保存的内容。
 
 ## 测试
@@ -153,3 +170,5 @@ docker compose up -d --build
 - [视频下载功能总结](docs/video-download-summary.md)：架构调用链、三平台适配、配置产物、安全边界与测试覆盖
 - [B 站视频结构化总结扩展](docs/structured-summary.md)：字幕来源顺序、总结接口与异步任务配置
 - [视频学习工具](docs/video-learning-workbench.md)：四个学习卡片、字幕来源与本地任务元数据
+- [Stripe 会员支付说明](docs/stripe-payment.md)：账号配置、Mock 离线测试、真实支付流程与安全设计
+- [用户购买会员功能总结](docs/membership-summary.md)：架构调用链、数据表、幂等安全、门禁矩阵与测试覆盖

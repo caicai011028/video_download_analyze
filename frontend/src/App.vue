@@ -11,8 +11,11 @@ import FaqSection from './components/FaqSection.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import ModalStack from './components/ModalStack.vue'
 import MobileBar from './components/MobileBar.vue'
+import MockCheckout from './components/MockCheckout.vue'
 
 useApp()
+const query = new URLSearchParams(window.location.search)
+const isMockCheckout = query.get('mock_checkout') === '1' && query.has('order_id')
 </script>
 
 <template>
@@ -35,17 +38,23 @@ useApp()
   <div class="blob blob--left" aria-hidden="true"></div>
   <div class="blob blob--right" aria-hidden="true"></div>
 
-  <SiteHeader />
-  <main id="top">
-    <HeroSection />
-    <FeatureSection />
-    <WorkbenchSection />
-    <PricingSection />
-    <LearningCards />
-    <FaqSection />
-  </main>
-  <SiteFooter />
-  <ModalStack />
-  <div class="toast" v-show="store.toast.visible" :class="{ 'is-error': store.toast.error }">{{ store.toast.text }}</div>
-  <MobileBar />
+  <template v-if="isMockCheckout">
+    <MockCheckout />
+    <div class="toast" v-show="store.toast.visible" :class="{ 'is-error': store.toast.error }">{{ store.toast.text }}</div>
+  </template>
+  <template v-else>
+    <SiteHeader />
+    <main id="top">
+      <HeroSection />
+      <FeatureSection />
+      <WorkbenchSection />
+      <PricingSection />
+      <LearningCards />
+      <FaqSection />
+    </main>
+    <SiteFooter />
+    <ModalStack />
+    <div class="toast" v-show="store.toast.visible" :class="{ 'is-error': store.toast.error }">{{ store.toast.text }}</div>
+    <MobileBar />
+  </template>
 </template>

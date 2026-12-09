@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import settings
+from .features.membership import install as install_membership
+from .features.membership.service import MembershipError
 from .features.structured_summary import install as install_structured_summary
 from .routes import router as api_router
 from .services.task_service import task_service
@@ -78,6 +80,11 @@ async def http_error_handler(_request: Request, exc: StarletteHTTPException) -> 
     )
 
 
+@app.exception_handler(MembershipError)
+async def membership_error_handler(_request: Request, exc: MembershipError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": exc.detail})
+
+
 @app.exception_handler(Exception)
 async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResponse:
     logger.error("未处理异常: %s", type(exc).__name__)
@@ -91,6 +98,7 @@ def healthz() -> dict[str, str]:
 
 app.include_router(api_router)
 install_structured_summary(app)
+install_membership(app)
 
 dist_dir = settings.base_dir / "frontend" / "dist"
 static_dir = dist_dir if (dist_dir / "index.html").is_file() else settings.base_dir / "static"

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from ... import security as core_security
+from ...features.membership import deps as membership_deps
 from .learning_models import (
     AskRequest,
     AskResponse,
@@ -41,7 +42,7 @@ def list_subtitle_tasks() -> list[LocalSubtitleTaskView]:
 @router.post(
     "/analyze",
     response_model=LearningAnalysisResponse,
-    dependencies=[Depends(core_security.require_auth), Depends(core_security.rate_limit_heavy)],
+    dependencies=[Depends(core_security.require_auth), Depends(core_security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)],
 )
 def analyze_video(payload: LearningAnalyzeRequest) -> LearningAnalysisResponse:
     return analyze(

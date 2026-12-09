@@ -42,7 +42,7 @@ def test_probe_returns_structured_result(authed_client, monkeypatch):
     assert response.json()["title"] == "示例视频"
 
 
-def test_batch_limit_is_enforced(authed_client, monkeypatch):
+def test_batch_limit_is_enforced(vip_client, monkeypatch):
     monkeypatch.setattr("app.routes.security._resolve_ips", lambda host: ["93.184.216.34"])
     urls = ["https://example.com/v/1", "https://example.com/v/2", "https://example.com/v/3"]
     monkeypatch.setattr(
@@ -53,7 +53,7 @@ def test_batch_limit_is_enforced(authed_client, monkeypatch):
             max_batch_urls=2,
         ),
     )
-    response = authed_client.post("/api/download", json={"urls": urls})
+    response = vip_client.post("/api/download", json={"urls": urls})
     assert response.status_code == 400
 
 

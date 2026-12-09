@@ -21,8 +21,8 @@ async function probe() {
   await download.probe()
 }
 
-function batchDownload() {
-  if (!requireVip('批量下载')) return
+async function batchDownload() {
+  if (!await requireVip('批量下载')) return
   const urls = String(store.batchUrls || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
   if (!urls.length) return showToast('请至少输入一个链接', true)
   const limit = store.config.max_batch_urls || 20

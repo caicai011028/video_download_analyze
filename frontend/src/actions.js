@@ -51,22 +51,96 @@ export async function login() {
   }
 }
 
-export function activateVip() {
-  store.modals.vipError = ''
-  const expected = store.config.vip_demo_code || 'WHALE-PRO-2026'
-  if (String(store.modals.vipCode || '').trim().toUpperCase() !== expected.toUpperCase()) {
-    store.modals.vipError = '激活码不正确，请查看弹窗中的演示激活码'
-    return
+export async function loadMembership() {
+  if (store.auth.passwordRequired && !store.auth.authenticated) return
+  try {
+    const status = await api.membershipStatus()
+    store.membership.authenticated = !!status.authenticated
+    store.membership.user = status.user || null
+    store.membership.isVip = !!status.is_vip
+    store.membership.paymentMode = status.payment_mode
+    store.membership.priceCents = status.price_cents
+    store.membership.dailyLimit = status.daily_summary_limit
+    store.membership.remaining = status.summary_remaining
+  } catch (_) {
+    // 未登录站点密码时状态接口会 401，checkAuth 会弹站点登录框
   }
-  store.vip = true
-  localStorage.setItem('whalesave_vip', '1')
-  store.modals.vip = false
-  showToast('Pro 体验已解锁')
 }
 
-export function requireVip(feature) {
-  if (store.vip) return true
-  openVipModal(`${feature}是 Pro 权益，输入下方演示激活码即可体验`)
+export async function memberLogin() {
+  store.modals.vipError = ''
+  try {
+    const result = store.modals.memberMode === 'register'
+      ? await api.membershipRegister(store.modals.memberEmail || '', store.modals.memberPassword || '')
+      : await api.membershipLogin(store.modals.memberEmail || '', store.modals.memberPassword || '')
+    store.membership.authenticated = result.authenticated
+    store.membership.user = result.user
+    store.membership.isVip = !!(result.user && result.user.is_vip)
+    store.modals.vip = false
+    store.modals.memberPassword = ''
+    showToast(store.modals.memberMode === 'register' ? '注册成功，欢迎回来' : '登录成功')
+    await loadMembership()
+  } catch (error) {
+    store.modals.vipError = error.message
+  }
+}
+
+export async function memberLogout() {
+  try {
+    await api.membershipLogout()
+    store.membership.authenticated = false
+    store.membership.user = null
+    store.membership.isVip = false
+    showToast('已退出会员账号')
+    await loadMembership()
+  } catch (error) {
+    showToast(error.message, true)
+  }
+}
+
+export async function startCheckout() {
+  store.modals.vipError = ''
+  if (!store.membership.authenticated) {
+    store.modals.memberMode = 'login'
+    store.modals.vipFeatureHint = '请先登录账号后再购买会员'
+    return
+  }
+  store.checkout.busy = true
+  try {
+    const result = await api.checkout()
+    store.checkout.orderId = result.order_id
+    store.checkout.url = result.checkout_url
+    if (result.mode === 'mock') {
+      window.location.href = result.checkout_url
+    } else {
+      window.location.href = result.checkout_url
+    }
+  } catch (error) {
+    store.modals.vipError = error.message
+  } finally {
+    store.checkout.busy = false
+  }
+}
+
+export async function confirmMockPayment(orderId) {
+  try {
+    const status = await api.mockConfirm(orderId || store.checkout.orderId)
+    store.membership.isVip = status.is_vip
+    store.membership.user = status.user
+    store.membership.remaining = status.summary_remaining
+    showToast('支付成功，Pro 权益已解锁')
+    return true
+  } catch (error) {
+    showToast(error.message, true)
+    return false
+  }
+}
+
+export async function requireVip(feature) {
+  if (store.membership.isVip) return true
+  await loadMembership()
+  if (store.membership.isVip) return true
+  openVipModal(`${feature}是 Pro 权益，请登录并升级会员`)
   return false
 }
 

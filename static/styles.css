@@ -223,7 +223,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .price { font-size: 42px; font-weight: 800; letter-spacing: -.04em; }
 .price span { font-size: 20px; vertical-align: super; }
 .price small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
-.price-card__anchor { margin: 2px 0 18px; color: #94a3b8; font-size: 12px; text-decoration: line-through; }
+.price-card__perk { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 18px; padding: 5px 12px; border-radius: 999px; background: #eff6ff; color: #4f46e5; font-size: 12px; font-weight: 600; }
+.price-card__perk::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #2563eb; flex: none; }
 .price-card ul { list-style: none; padding: 0; margin: 0 0 22px; display: grid; gap: 10px; }
 .price-card li { display: flex; align-items: center; gap: 9px; font-size: 13.5px; }
 .price-card li svg { width: 16px; height: 16px; color: var(--green); flex: none; }

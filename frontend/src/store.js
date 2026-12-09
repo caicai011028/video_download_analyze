@@ -3,7 +3,16 @@ import { reactive } from 'vue'
 export const store = reactive({
   config: {},
   auth: { passwordRequired: false, authenticated: false },
-  vip: false,
+  membership: {
+    authenticated: false,
+    user: null,
+    isVip: false,
+    paymentMode: 'mock',
+    priceCents: 990,
+    dailyLimit: 10,
+    remaining: 10,
+  },
+  checkout: { orderId: '', url: '', busy: false },
   cookie: '',
   cookieBoxVisible: false,
   mode: 'single',
@@ -22,6 +31,9 @@ export const store = reactive({
     vipFeatureHint: '',
     loginError: '',
     vipError: '',
+    memberEmail: '',
+    memberPassword: '',
+    memberMode: 'login',
   },
   learning: { status: 'idle', data: null, url: '', busy: false },
   qa: { contextId: '', messages: [], question: '', busy: false, status: '' },
@@ -37,7 +49,11 @@ export function showToast(text, isError = false) {
 }
 
 export function openVipModal(featureHint = '') {
-  store.modals.vipFeatureHint = featureHint || '输入下方演示激活码即可体验全部 Pro 权益'
+  store.modals.vipFeatureHint = featureHint || '登录并升级 Pro，解锁全部权益'
   store.modals.vipError = ''
   store.modals.vip = true
+}
+
+export function isVip() {
+  return !!store.membership.isVip
 }

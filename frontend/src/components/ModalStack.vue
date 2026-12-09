@@ -1,6 +1,6 @@
 <script setup>
 import { store } from '../store'
-import { login, activateVip } from '../actions'
+import { login, memberLogin, startCheckout, memberLogout } from '../actions'
 </script>
 
 <template>
@@ -20,11 +20,32 @@ import { login, activateVip } from '../actions'
     <div class="modal__card modal__card--vip">
       <button class="modal__close" type="button" aria-label="关闭" @click="store.modals.vip = false"><svg><use href="#i-close"/></svg></button>
       <span class="modal__icon"><svg><use href="#i-crown"/></svg></span>
-      <h3>解锁 Pro 体验</h3>
+      <h3>解锁 Pro 会员</h3>
       <span class="modal__feature-hint">{{ store.modals.vipFeatureHint }}</span>
-      <p>演示激活码：<b>{{ store.config.vip_demo_code || 'WHALE-PRO-2026' }}</b> · 不产生真实支付</p>
-      <input v-model="store.modals.vipCode" type="text" placeholder="输入激活码" autocomplete="off" @keyup.enter="activateVip" />
-      <button class="btn btn--primary btn--block" type="button" @click="activateVip">立即解锁</button>
+
+      <template v-if="store.membership.authenticated">
+        <p class="vip-account-line">当前账号：{{ store.membership.user?.email }}</p>
+      </template>
+
+      <template v-if="store.membership.isVip">
+        <p>你已是 Pro 会员，全部权益已解锁。</p>
+      </template>
+      <template v-else-if="store.membership.authenticated">
+        <p>永久买断 · 人民币 ¥9.9 · 一次支付永久解锁</p>
+        <button class="btn btn--primary btn--block" type="button" :disabled="store.checkout.busy" @click="startCheckout">
+          <svg><use href="#i-crown"/></svg> {{ store.checkout.busy ? '正在创建支付…' : '立即购买 Pro' }}
+        </button>
+      </template>
+      <template v-else>
+        <div class="modal__tabs">
+          <button type="button" :class="{ 'is-active': store.modals.memberMode === 'login' }" @click="store.modals.memberMode = 'login'">登录</button>
+          <button type="button" :class="{ 'is-active': store.modals.memberMode === 'register' }" @click="store.modals.memberMode = 'register'">注册</button>
+        </div>
+        <input v-model="store.modals.memberEmail" type="email" placeholder="邮箱" autocomplete="email" />
+        <input v-model="store.modals.memberPassword" type="password" :placeholder="store.modals.memberMode === 'register' ? '设置密码（至少 8 位）' : '密码'" :autocomplete="store.modals.memberMode === 'register' ? 'new-password' : 'current-password'" @keyup.enter="memberLogin" />
+        <button class="btn btn--primary btn--block" type="button" @click="memberLogin">{{ store.modals.memberMode === 'register' ? '注册并继续' : '登录并继续' }}</button>
+      </template>
+      <button v-if="store.membership.authenticated" class="btn btn--text btn--block vip-logout" type="button" @click="memberLogout">退出会员账号</button>
       <span class="modal__error">{{ store.modals.vipError }}</span>
     </div>
   </div>

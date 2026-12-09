@@ -113,7 +113,7 @@ frontend/src/composables/useQa.js            # SSE 流式问答与引用
 frontend/src/styles/video-learning-cards.css # 四卡片与工具条样式（由原生版本迁移）
 ```
 
-旧 `/api/summary/*`、下载、文件、会员演示接口均保持不变。
+旧 `/api/summary/*`、下载、文件接口路径保持不变；总结生成接口新增免费每日次数/VIP 校验，会员演示激活码已移除，改为账号 + 支付体系。
 
 ## 测试与验收
 

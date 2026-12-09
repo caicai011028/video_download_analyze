@@ -1,7 +1,6 @@
 <script setup>
-import { store } from '../store'
+import { store, openVipModal } from '../store'
 import { toggleAuth } from '../actions'
-import { openVipModal } from '../store'
 </script>
 
 <template>
@@ -23,7 +22,7 @@ import { openVipModal } from '../store'
           {{ !store.auth.passwordRequired ? '本地模式' : (store.auth.authenticated ? '退出登录' : '登录') }}
         </button>
         <button class="btn btn--primary btn--small" type="button" @click="openVipModal()">
-          <svg><use href="#i-crown"/></svg> {{ store.vip ? 'Pro 已解锁' : '升级会员' }}
+          <svg><use href="#i-crown"/></svg> {{ store.membership.isVip ? 'Pro 已解锁' : (store.membership.authenticated ? '会员中心' : '升级会员') }}
         </button>
       </div>
     </div>

@@ -22,14 +22,14 @@ import { openVipModal } from '../store'
           <li class="is-off"><svg><use href="#i-close"/></svg> 批量与播放列表</li>
           <li class="is-off"><svg><use href="#i-close"/></svg> 智能字幕工具</li>
         </ul>
-        <button class="btn btn--outline btn--block" type="button">{{ store.vip ? '已解锁 Pro' : '当前方案' }}</button>
+        <button class="btn btn--outline btn--block" type="button">{{ store.membership.isVip ? '已解锁 Pro' : '当前方案' }}</button>
       </article>
       <article class="price-card price-card--pro">
         <span class="price-card__badge">最受欢迎</span>
         <h3>Pro 会员</h3>
         <p class="price-card__desc">给真正爱收藏的人</p>
-        <div class="price"><span>¥</span>19<small> / 月</small></div>
-        <p class="price-card__anchor">原价 ¥39 / 月 · 年付 ¥199（省 ¥269）</p>
+        <div class="price"><span>¥</span>9.9<small> / 永久</small></div>
+        <p class="price-card__perk">一次买断 · 终身可用 · 无自动续费</p>
         <ul>
           <li><svg><use href="#i-check"/></svg> 4K 原画无限下载</li>
           <li><svg><use href="#i-check"/></svg> 批量与播放列表</li>
@@ -38,10 +38,10 @@ import { openVipModal } from '../store'
           <li><svg><use href="#i-check"/></svg> 优先队列与打包下载</li>
         </ul>
         <button class="btn btn--primary btn--block" type="button" @click="openVipModal()">
-          <svg><use href="#i-crown"/></svg> {{ store.vip ? 'Pro 权益已激活' : '立即解锁 Pro' }}
+          <svg><use href="#i-crown"/></svg> {{ store.membership.isVip ? 'Pro 权益已激活' : '立即解锁 Pro' }}
         </button>
       </article>
     </div>
-    <p class="pricing-note">演示模式：不产生真实支付，激活码仅用于体验解锁效果。</p>
+    <p class="pricing-note">Pro 会员永久买断 ¥9.9，一次支付永久解锁。{{ store.membership.authenticated ? `今日剩余 AI 总结 ${store.membership.remaining} 次。` : '登录后可查看免费额度。' }}</p>
   </section>
 </template>

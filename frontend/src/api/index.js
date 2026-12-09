@@ -28,6 +28,22 @@ export const api = {
   authStatus: () => request('/api/auth/status'),
   login: (password) => request('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
+  membershipRegister: (email, password) => request('/api/membership/register', {
+    method: 'POST', body: JSON.stringify({ email, password }),
+  }),
+  membershipLogin: (email, password) => request('/api/membership/login', {
+    method: 'POST', body: JSON.stringify({ email, password }),
+  }),
+  membershipLogout: () => request('/api/membership/logout', { method: 'POST' }),
+  membershipMe: () => request('/api/membership/me'),
+  membershipStatus: () => request('/api/membership/status'),
+  checkout: () => request('/api/membership/checkout', { method: 'POST' }),
+  mockConfirm: (orderId) => request('/api/membership/mock/confirm', {
+    method: 'POST', body: JSON.stringify({ order_id: orderId }),
+  }),
+  mockCancel: (orderId) => request('/api/membership/mock/cancel', {
+    method: 'POST', body: JSON.stringify({ order_id: orderId }),
+  }),
   probe: (url, cookieContent) => request('/api/probe', {
     method: 'POST',
     body: JSON.stringify({ url, cookie_content: cookieContent || null }),

@@ -24,8 +24,6 @@ class PublicConfig(BaseModel):
     max_file_size_mb: int
     playlist_limit_max: int
     ai_enabled: bool
-    vip_demo_enabled: bool = True
-    vip_demo_code: str = ""
     compliance_notice: str = ""
 
 
