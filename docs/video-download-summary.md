@@ -12,8 +12,10 @@
 ## 架构与调用链
 
 ```text
-static/app.js  →  app/routes.py  →  app/services/task_service.py
-               →  app/services/ytdlp_service.py  →  python -m yt_dlp 子进程
+frontend/src/components/HeroSection.vue
+  → frontend/src/composables/useDownload.js
+  → app/routes.py  →  app/services/task_service.py
+  → app/services/ytdlp_service.py  →  python -m yt_dlp 子进程
 产物由 app/services/file_service.py 统一管理
 ```
 
@@ -28,7 +30,7 @@ static/app.js  →  app/routes.py  →  app/services/task_service.py
 | 运行控制 | `app/services/ytdlp_service.py` `_run_download()` | 解析进度百分比、慢速线路切换、取消检测、产物选取与大小校验 |
 | 取回文件 | `app/routes.py` `get_file()` | 单文件直出；多文件或 `?archive=1` 时由 `file_service.build_archive()` 打包 ZIP |
 
-`app/config.py` 负责加载 `.env` 与配置项，`app/security.py` 负责鉴权、SSRF 校验与限流。前端原生 HTML/CSS/JS，无前端构建步骤。
+`app/config.py` 负责加载 `.env` 与配置项，`app/security.py` 负责鉴权、SSRF 校验与限流。前端为独立 Vue3 + Vite 工程（`frontend/`），开发时 `/api` 代理到后端，生产构建产物由 FastAPI 同源托管；原生前端 `static/` 保留作回退。
 
 ## 三平台实现要点
 

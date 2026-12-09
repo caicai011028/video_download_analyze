@@ -118,6 +118,9 @@ class Settings:
         "仅下载你有权保存的内容 · 不破解付费墙与版权保护机制",
     ).strip()
 
+    cors_allow_origins: tuple[str, ...] = tuple(
+        origin.strip() for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",") if origin.strip()
+    )
     host: str = os.getenv("HOST", "0.0.0.0")
     port: int = _env_int("PORT", 8000, 1)
 

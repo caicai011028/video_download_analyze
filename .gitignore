@@ -13,3 +13,5 @@ tmp/*
 *.log
 cookies.txt
 *.cookies.txt
+frontend/node_modules/
+frontend/dist/

@@ -107,9 +107,10 @@ app/features/structured_summary/
 ├── learning_models.py    # 请求/响应模型，AskResponse.references 字幕引用
 ├── local_catalog.py      # 本地字幕扫描、metadata 读写、链接匹配
 └── context_store.py      # 临时问答上下文存储
-static/js/video-learning-cards.js  # 四卡片渲染、结果缓存、工具条、导出与问答引用
-static/css/video-learning-cards.css # 四卡片与工具条样式
-static/app.js                     # 下载轮询结束后触发本地字幕任务刷新
+frontend/src/components/LearningCards.vue   # 四卡片渲染、章节筛选、导图折叠、导出与问答引用
+frontend/src/composables/useLearning.js     # 分析结果与字幕派生数据、导出文本
+frontend/src/composables/useQa.js            # SSE 流式问答与引用
+frontend/src/styles/video-learning-cards.css # 四卡片与工具条样式（由原生版本迁移）
 ```
 
 旧 `/api/summary/*`、下载、文件、会员演示接口均保持不变。
@@ -121,7 +122,7 @@ static/app.js                     # 下载轮询结束后触发本地字幕任�
 ```powershell
 cd d:/video_project
 .\.venv\Scripts\python.exe -m pytest -q
-node --check static/js/video-learning-cards.js
+cd frontend && npm run build
 .\scripts\start.ps1
 ```
 

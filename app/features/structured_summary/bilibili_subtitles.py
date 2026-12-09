@@ -244,11 +244,11 @@ def fetch_creator_subtitles(
             active.close()
 
 
-def fetch_anonymous_ai_subtitles(
+def fetch_anonymous_ai_subtitle_track(
     url: str,
     client: httpx.Client | None = None,
-) -> list[SubtitleSegment]:
-    """匿名读取 B 站公开字幕轨道中的 AI 字幕，不读取弹幕内容。"""
+) -> tuple[str, list[SubtitleSegment]]:
+    """匿名读取 B 站公开 AI 字幕，返回（语言标签，字幕片段）。"""
     normalized = validate_bilibili_url(url)
     owns_client = client is None
     active = client or httpx.Client(
@@ -285,15 +285,24 @@ def fetch_anonymous_ai_subtitles(
         if not raw_url:
             raise BilibiliSubtitleError("AI 字幕地址为空")
         segments = _fetch_subtitle_body(active, raw_url, canonical)
+        language = str(selected.get("lan") or "ai-zh")
         logger.info(
             "bilibili anonymous ai subtitles loaded: language=%s segments=%s",
-            selected.get("lan"),
+            language,
             len(segments),
         )
-        return segments
+        return language, segments
     finally:
         if owns_client:
             active.close()
+
+
+def fetch_anonymous_ai_subtitles(
+    url: str,
+    client: httpx.Client | None = None,
+) -> list[SubtitleSegment]:
+    """匿名读取 B 站公开字幕轨道中的 AI 字幕，不读取弹幕内容。"""
+    return fetch_anonymous_ai_subtitle_track(url, client)[1]
 
 
 def fetch_ai_subtitles(

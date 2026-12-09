@@ -1,6 +1,6 @@
 # 鲸存 WhaleSave
 
-一个轻量的视频下载工作台：原生前端 + FastAPI + yt-dlp 封装，无数据库，可本地运行或部署到公网服务器。
+一个轻量的视频下载工作台：Vue3 前端 + FastAPI 后端 + yt-dlp 封装，无数据库，可本地运行或部署到公网服务器。
 
 > 当前阶段：下载核心与智能工具已完成（字幕提取、总结、翻译及本地降级，会员演示交互）。剩余 Docker 部署与安全加固、端到端验收。
 
@@ -30,6 +30,27 @@ python -m venv .venv
 .\.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
+## 前端开发（Vue3）
+
+前端为独立 Vite 工程，位于 `frontend/`，通过 `/api` 代理访问后端，保持同源 Cookie 鉴权。
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+开发地址：<http://localhost:5173>，API 自动代理到 <http://127.0.0.1:8000>。
+
+生产构建：
+
+```powershell
+cd frontend
+npm run build
+```
+
+构建产物在 `frontend/dist/`，后端启动时会自动优先托管该目录；若 `dist` 不存在，则回退到原生前端 `static/`，便于快速回滚。Docker 镜像在构建阶段自动执行前端构建，单容器同源部署，无需额外配置 CORS。
+
 ## 配置
 
 复制 `.env.example` 为 `.env` 并按需要设置；应用启动时会自动读取项目根目录的 `.env`（该文件已被 `.gitignore` 忽略）。已存在的进程环境变量优先级更高，因此部署平台注入或终端 `$env:` 设置的变量不会被覆盖。修改 `.env` 后需重启服务。
@@ -42,6 +63,7 @@ python -m venv .venv
 | `SECRET_KEY` | 签名 Cookie 密钥，生产环境必须替换为随机长字符串 |
 | `COOKIE_SECURE` | HTTPS 部署时设为 `true` |
 | `TRUST_PROXY` | 反向代理后设为 `true`，才会读取 `X-Forwarded-For` |
+| `CORS_ALLOW_ORIGINS` | 可选：前后端分两个服务部署时的前端来源白名单，逗号分隔；单容器同源部署留空 |
 | `MAX_CONCURRENT_TASKS` | 全局下载并发数，默认 2 |
 | `MAX_BATCH_URLS` | 单次批量链接上限，默认 20 |
 | `RATE_LIMIT_PER_MINUTE` | 单 IP 每分钟请求上限，默认 60 |
