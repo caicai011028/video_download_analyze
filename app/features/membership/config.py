@@ -35,13 +35,15 @@ class MembershipConfig:
     )
     jwt_ttl_days: int = _env_int("JWT_TTL_DAYS", 30, 1)
     database_path: Path = Path(
-        os.getenv("DATABASE_PATH", str(BASE_DIR / "data" / "whalesave.db"))
+        os.getenv("DATABASE_PATH", "").strip()
+        or str(BASE_DIR / "data" / "whalesave.db")
     )
     payment_mode: str = os.getenv("PAYMENT_MODE", "mock").strip().lower()
     stripe_secret_key: str = os.getenv("STRIPE_SECRET_KEY", "").strip()
     stripe_webhook_secret: str = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
     stripe_price_id_cny9: str = os.getenv("STRIPE_PRICE_ID_CNY9", "").strip()
-    free_daily_summary_limit: int = _env_int("FREE_DAILY_SUMMARY_LIMIT", 10, 1)
+    free_daily_summary_limit: int = _env_int("FREE_DAILY_SUMMARY_LIMIT", 3, 1)
+    free_daily_download_limit: int = _env_int("FREE_DAILY_DOWNLOAD_LIMIT", 10, 1)
     public_base_url: str = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
     @property

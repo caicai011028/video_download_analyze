@@ -174,7 +174,7 @@ function askPreset(question) {
 
     <div class="tool-grid vlc-grid">
       <article class="card tool-card vlc-card vlc-card--summary">
-        <span class="vlc-tag">P0 核心</span>
+        <!-- <span class="vlc-tag">P0 核心</span> -->
         <span class="tool-card__icon"><svg><use href="#i-spark"/></svg></span>
         <h3>视频总结摘要</h3>
         <p>概述、核心要点与带时间戳章节，一眼看懂整个视频。</p>

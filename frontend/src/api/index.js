@@ -9,8 +9,17 @@ export async function request(path, options = {}) {
   let data = null
   try { data = await response.json() } catch (_) { data = null }
   if (response.status === 401) {
-    store.modals.login = true
-    const error = new Error('请先登录后再使用')
+    const isProbe = path === '/api/probe'
+    if (isProbe) {
+      store.modals.login = false
+      store.modals.memberMode = 'login'
+      store.modals.vipFeatureHint = '请先登录会员账号后再解析视频'
+      store.modals.vipError = ''
+      store.modals.vip = true
+    } else {
+      store.modals.login = true
+    }
+    const error = new Error(isProbe ? '请先登录会员账号后再解析视频' : '请先登录后再使用')
     error.status = 401
     throw error
   }

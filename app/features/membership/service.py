@@ -224,26 +224,44 @@ def today_key() -> str:
     return datetime.now(_SHANGHAI).strftime("%Y-%m-%d")
 
 
-def consume_summary_quota(user_key: str, limit: int) -> tuple[bool, int]:
-    """原子扣减当日总结次数。返回 (是否允许, 剩余次数)。VIP 不调用本函数。"""
+def _consume_feature_quota(user_key: str, feature: str, limit: int) -> tuple[bool, int]:
+    """原子扣减指定功能的当日次数。返回 (是否允许, 剩余次数)。"""
     day = today_key()
     with db.connection() as conn:
         conn.execute(
-            "INSERT INTO usage_daily(user_key, feature, day, count) VALUES (?, 'summary', ?, 1) "
+            "INSERT INTO usage_daily(user_key, feature, day, count) VALUES (?, ?, ?, 1) "
             "ON CONFLICT(user_key, feature, day) DO UPDATE SET count = count + 1",
-            (user_key, day),
+            (user_key, feature, day),
         )
         count = conn.execute(
-            "SELECT count FROM usage_daily WHERE user_key = ? AND feature = 'summary' AND day = ?",
-            (user_key, day),
+            "SELECT count FROM usage_daily WHERE user_key = ? AND feature = ? AND day = ?",
+            (user_key, feature, day),
         ).fetchone()["count"]
     return count <= limit, max(0, limit - int(count))
 
 
-def remaining_summary_quota(user_key: str, limit: int) -> int:
+def _remaining_feature_quota(user_key: str, feature: str, limit: int) -> int:
     with db.connection() as conn:
         row = conn.execute(
-            "SELECT count FROM usage_daily WHERE user_key = ? AND feature = 'summary' AND day = ?",
-            (user_key, today_key()),
+            "SELECT count FROM usage_daily WHERE user_key = ? AND feature = ? AND day = ?",
+            (user_key, feature, today_key()),
         ).fetchone()
     return max(0, limit - int(row["count"])) if row else limit
+
+
+def consume_summary_quota(user_key: str, limit: int) -> tuple[bool, int]:
+    """原子扣减当日总结次数。VIP 不调用本函数。"""
+    return _consume_feature_quota(user_key, "summary", limit)
+
+
+def remaining_summary_quota(user_key: str, limit: int) -> int:
+    return _remaining_feature_quota(user_key, "summary", limit)
+
+
+def consume_download_quota(user_key: str, limit: int) -> tuple[bool, int]:
+    """原子扣减当日基础下载次数。VIP 不调用本函数。"""
+    return _consume_feature_quota(user_key, "download", limit)
+
+
+def remaining_download_quota(user_key: str, limit: int) -> int:
+    return _remaining_feature_quota(user_key, "download", limit)

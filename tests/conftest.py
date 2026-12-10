@@ -12,6 +12,10 @@ os.environ["SECRET_KEY"] = "test-secret-key"
 os.environ["ALLOW_LOCAL_URLS"] = "false"
 os.environ["RATE_LIMIT_PER_MINUTE"] = "2000"
 os.environ["HEAVY_RATE_LIMIT_PER_MINUTE"] = "2000"
+os.environ["PAYMENT_MODE"] = "mock"
+os.environ["STRIPE_SECRET_KEY"] = ""
+os.environ["STRIPE_WEBHOOK_SECRET"] = ""
+os.environ["STRIPE_PRICE_ID_CNY9"] = ""
 # 隔离本地 .env：测试不得读到真实密钥，也不得调用外部 AI 接口
 os.environ["OPENAI_API_KEY"] = ""
 os.environ["AI_BASE_URL"] = "https://api.test.invalid/v1"
@@ -49,6 +53,11 @@ def client() -> TestClient:
 @pytest.fixture()
 def authed_client(client: TestClient) -> TestClient:
     response = client.post("/api/auth/login", json={"password": "test-password"})
+    assert response.status_code == 200
+    email = f"authed-{os.getpid()}-{time.time_ns()}@example.com"
+    response = client.post(
+        "/api/membership/register", json={"email": email, "password": "password123"}
+    )
     assert response.status_code == 200
     return client
 

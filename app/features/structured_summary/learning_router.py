@@ -23,7 +23,7 @@ router = APIRouter(
 )
 
 
-@router.get("/subtitle-tasks", response_model=list[LocalSubtitleTaskView], dependencies=[Depends(core_security.require_auth)])
+@router.get("/subtitle-tasks", response_model=list[LocalSubtitleTaskView], dependencies=[Depends(membership_deps.require_member)])
 def list_subtitle_tasks() -> list[LocalSubtitleTaskView]:
     return [
         LocalSubtitleTaskView(
@@ -42,7 +42,7 @@ def list_subtitle_tasks() -> list[LocalSubtitleTaskView]:
 @router.post(
     "/analyze",
     response_model=LearningAnalysisResponse,
-    dependencies=[Depends(core_security.require_auth), Depends(core_security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)],
+    dependencies=[Depends(membership_deps.require_member), Depends(core_security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)],
 )
 def analyze_video(payload: LearningAnalyzeRequest) -> LearningAnalysisResponse:
     return analyze(
@@ -56,7 +56,7 @@ def analyze_video(payload: LearningAnalyzeRequest) -> LearningAnalysisResponse:
 @router.post(
     "/ask",
     response_model=AskResponse,
-    dependencies=[Depends(core_security.require_auth)],
+    dependencies=[Depends(membership_deps.require_member)],
 )
 def ask_video(payload: AskRequest) -> AskResponse:
     return ask(payload.context_id, payload.question, payload.history)
@@ -64,7 +64,7 @@ def ask_video(payload: AskRequest) -> AskResponse:
 
 @router.post(
     "/ask/stream",
-    dependencies=[Depends(core_security.require_auth)],
+    dependencies=[Depends(membership_deps.require_member)],
 )
 def ask_video_stream(payload: AskRequest) -> StreamingResponse:
     return StreamingResponse(

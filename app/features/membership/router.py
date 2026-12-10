@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from ... import security as core_security
 from . import db, service
 from .config import config
-from .deps import TOKEN_COOKIE, get_current_user, user_key
+from .deps import TOKEN_COOKIE, get_current_user, require_member, user_key
 from .models import (
     AuthResponse,
     CheckoutResponse,
@@ -56,7 +56,6 @@ def settings_cookie_secure() -> bool:
 @router.post(
     "/register",
     response_model=AuthResponse,
-    dependencies=[Depends(core_security.require_auth)],
 )
 def register(payload: RegisterRequest, response: Response) -> AuthResponse:
     user = service.register(payload.email, payload.password)
@@ -67,7 +66,6 @@ def register(payload: RegisterRequest, response: Response) -> AuthResponse:
 @router.post(
     "/login",
     response_model=AuthResponse,
-    dependencies=[Depends(core_security.require_auth)],
 )
 def login(payload: LoginRequest, response: Response) -> AuthResponse:
     user = service.login(payload.email, payload.password)
@@ -78,7 +76,7 @@ def login(payload: LoginRequest, response: Response) -> AuthResponse:
 @router.post(
     "/logout",
     response_model=AuthResponse,
-    dependencies=[Depends(core_security.require_auth)],
+    dependencies=[Depends(require_member)],
 )
 def logout(response: Response) -> AuthResponse:
     response.delete_cookie(TOKEN_COOKIE, path="/")
@@ -88,7 +86,6 @@ def logout(response: Response) -> AuthResponse:
 @router.get(
     "/me",
     response_model=AuthResponse,
-    dependencies=[Depends(core_security.require_auth)],
 )
 def me(user: service.User | None = Depends(get_current_user)) -> AuthResponse:
     return AuthResponse(
@@ -99,7 +96,6 @@ def me(user: service.User | None = Depends(get_current_user)) -> AuthResponse:
 @router.get(
     "/status",
     response_model=MembershipStatus,
-    dependencies=[Depends(core_security.require_auth)],
 )
 def status(
     request: Request,
@@ -111,6 +107,11 @@ def status(
         if user and user.is_vip
         else service.remaining_summary_quota(key, config.free_daily_summary_limit)
     )
+    download_remaining = (
+        config.free_daily_download_limit
+        if user and user.is_vip
+        else service.remaining_download_quota(key, config.free_daily_download_limit)
+    )
     return MembershipStatus(
         authenticated=user is not None,
         user=_user_view(user) if user else None,
@@ -120,6 +121,8 @@ def status(
         currency=service.PRODUCT_CURRENCY,
         daily_summary_limit=config.free_daily_summary_limit,
         summary_remaining=remaining,
+        daily_download_limit=config.free_daily_download_limit,
+        download_remaining=download_remaining,
     )
 
 
@@ -132,7 +135,7 @@ def _base_url(request: Request) -> str:
 @router.post(
     "/checkout",
     response_model=CheckoutResponse,
-    dependencies=[Depends(core_security.require_auth)],
+    dependencies=[Depends(require_member)],
 )
 def checkout(
     request: Request,
@@ -199,7 +202,7 @@ def checkout(
 @router.post(
     "/mock/confirm",
     response_model=MembershipStatus,
-    dependencies=[Depends(core_security.require_auth)],
+    dependencies=[Depends(require_member)],
 )
 def mock_confirm(
     payload: MockConfirmRequest,
@@ -236,13 +239,15 @@ def mock_confirm(
         currency=service.PRODUCT_CURRENCY,
         daily_summary_limit=config.free_daily_summary_limit,
         summary_remaining=config.free_daily_summary_limit,
+        daily_download_limit=config.free_daily_download_limit,
+        download_remaining=config.free_daily_download_limit,
     )
 
 
 @router.post(
     "/mock/cancel",
     response_model=AuthResponse,
-    dependencies=[Depends(core_security.require_auth)],
+    dependencies=[Depends(require_member)],
 )
 def mock_cancel(
     payload: MockConfirmRequest,

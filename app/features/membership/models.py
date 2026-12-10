@@ -35,8 +35,10 @@ class MembershipStatus(BaseModel):
     payment_mode: Literal["mock", "stripe"] = "mock"
     price_cents: int = 990
     currency: str = "cny"
-    daily_summary_limit: int = 10
-    summary_remaining: int = 10
+    daily_summary_limit: int = 3
+    summary_remaining: int = 3
+    daily_download_limit: int = 10
+    download_remaining: int = 10
 
 
 class CheckoutResponse(BaseModel):

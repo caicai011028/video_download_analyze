@@ -87,13 +87,22 @@ def logout(response: Response) -> AuthStatus:
     return AuthStatus(authenticated=False, password_required=bool(settings.access_password))
 
 
-@router.post("/probe", response_model=ProbeResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy)])
+@router.post("/probe", response_model=ProbeResult, dependencies=[Depends(membership_deps.require_member), Depends(security.rate_limit_heavy)])
 def probe(payload: ProbeRequest) -> ProbeResult:
     _ = security.validate_media_url(payload.url)
     return ytdlp_service.probe(payload.url, cookie_content=payload.cookie_content)
 
 
-@router.post("/download", response_model=TaskCreated, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy), Depends(_require_vip_for_download)])
+@router.post(
+    "/download",
+    response_model=TaskCreated,
+    dependencies=[
+        Depends(membership_deps.require_member),
+        Depends(security.rate_limit_heavy),
+        Depends(_require_vip_for_download),
+        Depends(membership_deps.check_download_quota),
+    ],
+)
 def download(payload: DownloadRequest) -> TaskCreated:
     if len(payload.urls) > settings.max_batch_urls:
         raise HTTPException(status_code=400, detail=f"单次最多提交 {settings.max_batch_urls} 个链接")
@@ -113,7 +122,7 @@ def download(payload: DownloadRequest) -> TaskCreated:
     return TaskCreated(task_id=task_id)
 
 
-@router.get("/tasks/{task_id}", response_model=TaskView, dependencies=[Depends(security.require_auth)])
+@router.get("/tasks/{task_id}", response_model=TaskView, dependencies=[Depends(membership_deps.require_member)])
 def get_task(task_id: str) -> TaskView:
     view = task_service.get(task_id)
     if view is None:
@@ -121,7 +130,7 @@ def get_task(task_id: str) -> TaskView:
     return view
 
 
-@router.post("/tasks/{task_id}/cancel", response_model=TaskView, dependencies=[Depends(security.require_auth)])
+@router.post("/tasks/{task_id}/cancel", response_model=TaskView, dependencies=[Depends(membership_deps.require_member)])
 def cancel_task(task_id: str) -> TaskView:
     view = task_service.cancel(task_id)
     if view is None:
@@ -137,7 +146,7 @@ def _require_vip_for_archive(
         membership_deps.require_vip(user)
 
 
-@router.get("/files/{task_id}", dependencies=[Depends(security.require_auth), Depends(_require_vip_for_archive)])
+@router.get("/files/{task_id}", dependencies=[Depends(membership_deps.require_member), Depends(_require_vip_for_archive)])
 def get_file(task_id: str, archive: bool = False) -> FileResponse:
     _ = file_service.validate_task_id(task_id)
     files = file_service.list_files(task_id)
@@ -156,7 +165,7 @@ def get_file(task_id: str, archive: bool = False) -> FileResponse:
     )
 
 
-@router.post("/subtitles", response_model=SubtitleResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy), Depends(membership_deps.require_vip)])
+@router.post("/subtitles", response_model=SubtitleResult, dependencies=[Depends(membership_deps.require_member), Depends(security.rate_limit_heavy), Depends(membership_deps.require_vip)])
 def subtitles(payload: SubtitleRequest) -> SubtitleResult:
     url = payload.url
     if url:
@@ -176,19 +185,19 @@ def subtitles(payload: SubtitleRequest) -> SubtitleResult:
     )
 
 
-@router.post("/summary", response_model=SummaryResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)])
+@router.post("/summary", response_model=SummaryResult, dependencies=[Depends(membership_deps.require_member), Depends(security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)])
 def summary(payload: SummaryRequest) -> SummaryResult:
     if payload.url:
         _ = security.validate_media_url(payload.url)
     return ai_service.summarize(payload.url, payload.task_id, payload.text, payload.max_length)
 
 
-@router.post("/translate", response_model=TranslateResult, dependencies=[Depends(security.require_auth), Depends(security.rate_limit_heavy), Depends(membership_deps.require_vip)])
+@router.post("/translate", response_model=TranslateResult, dependencies=[Depends(membership_deps.require_member), Depends(security.rate_limit_heavy), Depends(membership_deps.require_vip)])
 def translate(payload: TranslateRequest) -> TranslateResult:
     return ai_service.translate(payload.text, payload.target_lang, payload.source_lang)
 
 
-@router.get("/cover", dependencies=[Depends(security.require_auth)])
+@router.get("/cover", dependencies=[Depends(membership_deps.require_member)])
 def cover(url: str) -> Response:
     """代理视频封面，规避部分平台的防盗链限制。"""
     _ = security.validate_media_url(url)

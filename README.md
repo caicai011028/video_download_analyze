@@ -59,7 +59,7 @@ npm run build
 
 | 变量 | 说明 |
 | --- | --- |
-| `ACCESS_PASSWORD` | 公网访问密码；为空时关闭鉴权，仅建议本地开发使用 |
+| `ACCESS_PASSWORD` | 站点访问密码；当前已留空关闭，功能改用会员账号登录门禁 |
 | `SECRET_KEY` | 签名 Cookie 密钥，生产环境必须替换为随机长字符串 |
 | `COOKIE_SECURE` | HTTPS 部署时设为 `true` |
 | `TRUST_PROXY` | 反向代理后设为 `true`，才会读取 `X-Forwarded-For` |
@@ -78,7 +78,7 @@ npm run build
 | `PAYMENT_MODE` | `mock`（默认，离线测试）或 `stripe`（真实支付） |
 | `JWT_SECRET_KEY` / `JWT_TTL_DAYS` | JWT 签名密钥与有效期（天） |
 | `DATABASE_PATH` | SQLite 数据库路径，默认 `data/whalesave.db` |
-| `FREE_DAILY_SUMMARY_LIMIT` | 免费用户每日 AI 总结次数，默认 10 |
+| `FREE_DAILY_SUMMARY_LIMIT` / `FREE_DAILY_DOWNLOAD_LIMIT` | 免费用户每日 AI 总结（默认 3）/ 下载（默认 10）次数 |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID_CNY9` | 真实 Stripe 支付必填 |
 
 ### 抖音链接支持
@@ -146,7 +146,7 @@ docker compose up -d --build
 
 智能接口优先调用 OpenAI 兼容的 `/chat/completions`；未配置 `OPENAI_API_KEY` 或调用失败时自动降级，并在响应 `notice` 中明确说明。
 
-会员体系使用 SQLite 持久化用户与订单，JWT（HttpOnly Cookie）标识登录态。Pro 会员为 ¥9.9 人民币永久买断，通过 Stripe Checkout Session 一次性支付，webhook 验签 + 幂等开通。批量下载、播放列表、指定清晰度、字幕提取、翻译为 Pro 专属；免费用户每日 10 次 AI 总结。`PAYMENT_MODE=mock`（默认）可在无外网、无密钥的情况下完整测试支付与权益开通流程。详见 [Stripe 会员支付说明](docs/stripe-payment.md)。
+会员体系使用 SQLite 持久化用户与订单，JWT（HttpOnly Cookie）标识登录态。Pro 会员为 ¥9.9 人民币永久买断，通过 Stripe Checkout Session 一次性支付，webhook 验签 + 幂等开通。批量下载、播放列表、指定清晰度、字幕提取、翻译为 Pro 专属；免费用户每日 10 次下载 + 3 次 AI 总结，两项独立计数。`PAYMENT_MODE=mock`（默认）可在无外网、无密钥的情况下完整测试支付与权益开通流程。详见 [Stripe 会员支付说明](docs/stripe-payment.md)。
 
 ## 安全边界
 

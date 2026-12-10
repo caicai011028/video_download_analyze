@@ -43,7 +43,7 @@ function clearCookie() {
     <p class="hero__sub">4K 原画 · 批量秒下 · 手机可存 —— 把喜欢的视频，真正变成自己的。</p>
 
     <div class="hero__trust">
-      <span><svg><use href="#i-check"/></svg> 支持 10,000+ 站点</span>
+      <span><svg><use href="#i-check"/></svg> 支持 B站 / 抖音 / YouTube 站点</span>
       <span><svg><use href="#i-check"/></svg> 无需安装 App</span>
       <span><svg><use href="#i-check"/></svg> 最快 3 秒开始</span>
     </div>
@@ -90,7 +90,7 @@ function clearCookie() {
       <span class="live-dot"></span>
       <span>已服务 <b>12,860</b> 次下载</span>
       <span class="stats-pill__sep">|</span>
-      <span>支持 <b>10,000+</b> 站点</span>
+      <span>支持 <b>B站 / 抖音 / YouTube</b> 站点</span>
       <span class="stats-pill__sep">|</span>
       <span>最高 <b>4K</b> 原画</span>
       <a href="#features">看看能做什么 <svg><use href="#i-arrow"/></svg></a>

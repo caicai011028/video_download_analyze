@@ -36,7 +36,7 @@ def get_summary_config() -> StructuredSummaryConfigView:
 @router.post(
     "/structured",
     response_model=StructuredSummaryResponse,
-    dependencies=[Depends(core_security.require_auth), Depends(core_security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)],
+    dependencies=[Depends(membership_deps.require_member), Depends(core_security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)],
 )
 def structured_summary(payload: StructuredSummaryRequest) -> StructuredSummaryResponse:
     if bool(payload.url) == bool(payload.download_task_id):
@@ -101,7 +101,7 @@ def structured_summary(payload: StructuredSummaryRequest) -> StructuredSummaryRe
 @router.get(
     "/tasks/{task_id}",
     response_model=StructuredSummaryResponse,
-    dependencies=[Depends(core_security.require_auth)],
+    dependencies=[Depends(membership_deps.require_member)],
 )
 def get_summary_task(task_id: str) -> StructuredSummaryResponse:
     view = summary_task_store.get(task_id)
@@ -121,7 +121,7 @@ def get_summary_task(task_id: str) -> StructuredSummaryResponse:
 @router.post(
     "/tasks/{task_id}/cancel",
     response_model=StructuredSummaryResponse,
-    dependencies=[Depends(core_security.require_auth)],
+    dependencies=[Depends(membership_deps.require_member)],
 )
 def cancel_summary_task(task_id: str) -> StructuredSummaryResponse:
     view = summary_task_store.cancel(task_id)

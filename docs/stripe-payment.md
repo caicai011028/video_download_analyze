@@ -4,17 +4,24 @@
 
 Pro 会员为人民币 **¥9.9 永久买断**，通过 Stripe Checkout Session 一次性支付。支付成功后服务端（webhook 或 Mock 回调）开通 VIP，前端展示的会员状态来自 `/api/membership/status`，不可通过修改本地存储伪造。
 
+## 当前支付渠道状态
+
+| 支付渠道 | 状态 | 说明 |
+| --- | --- | --- |
+| 银行卡支付（Stripe Checkout） | 已开发完毕 | Mock 离线链路与 Stripe 真实 Checkout Session、webhook 验签、幂等开通均已实现；配置密钥与价格 ID 后即可联调/上线。 |
+| 微信支付 | 未开始 | 尚未接入微信支付下单、回调验签与权益开通逻辑，当前不可用。 |
+
 权益门禁（服务端权威判断）：
 
 | 功能 | 免费用户 | Pro 会员 |
 | --- | --- | --- |
-| 单视频基础下载 | 可用 | 可用 |
+| 单视频基础下载 | 每日 10 次（自然日，按用户/IP） | 无限 |
 | 批量下载 / 播放列表 | 需 Pro | 无限 |
 | 指定清晰度（高清格式） | 需 Pro | 可用 |
 | 字幕提取 | 需 Pro | 可用 |
 | 字幕翻译 | 需 Pro | 可用 |
 | ZIP 打包下载 | 需 Pro | 可用 |
-| AI 总结 | 每日 10 次（自然日，按用户/IP） | 无限 |
+| AI 总结 | 每日 3 次（自然日，按用户/IP） | 无限 |
 
 ## 两种支付模式
 
@@ -47,6 +54,75 @@ Pro 会员为人民币 **¥9.9 永久买断**，通过 Stripe Checkout Session �
 
 真实支付前请确认你的 Stripe 账户支持 CNY 收款；若不支持，需要改用其他币种或支付渠道（属于新需求）。
 
+## 支付系统流程图
+
+以下流程图覆盖 Mock 离线支付与 Stripe 真实支付两条链路，标注了实际接口路径、关键函数与订单状态变化。
+
+```mermaid
+flowchart TD
+    A["用户点击「升级会员」<br/>frontend/src/components/ModalStack.vue:35"] --> B["startCheckout()<br/>frontend/src/actions.js:103"]
+    B --> C["POST /api/membership/checkout<br/>站点鉴权 + 会员 JWT<br/>router.py:140"]
+    C --> D{"已登录?"}
+    D -- 否 --> D1["403 请先登录后再购买会员"]
+    D -- 是 --> E{"已是 VIP?"}
+    E -- 是 --> E1["400 你已经是 Pro 会员，无需重复购买"]
+    E -- 否 --> F{"存在 pending 订单且有 checkout_url?<br/>service.find_pending_order()"}
+    F -- 是 --> G["复用原 checkout_url 直接返回<br/>router.py:154-160"]
+    F -- 否 --> H{"PAYMENT_MODE?"}
+
+    H -- mock --> M1["生成 order_id<br/>checkout_url=/?mock_checkout=1&order_id=...<br/>create_order(status=pending)"]
+    M1 --> M2["返回 CheckoutResponse<br/>浏览器跳转本地模拟结账页"]
+    M2 --> M3["App.vue 识别 mock_checkout<br/>MockCheckout.vue 展示页面"]
+    M3 --> M4{"用户操作"}
+    M4 -- 模拟支付成功 --> M5["POST /api/membership/mock/confirm<br/>router.py:207"]
+    M5 --> M6{"订单存在且属于当前用户?"}
+    M6 -- 否 --> M61["404 订单不存在"]
+    M6 -- 是 --> M7{"订单状态"}
+    M7 -- paid --> M8["幂等：直接返回当前会员状态"]
+    M7 -- canceled / 其他 --> M9["400 订单已取消或已处理"]
+    M7 -- pending --> V["grant_vip(order_id=...)<br/>service.py:170"]
+    M4 -- 取消 --> MC["POST /api/membership/mock/cancel<br/>cancel_order(): status=canceled<br/>router.py:252"]
+
+    H -- stripe --> S1{"密钥与价格 ID 已配置?"}
+    S1 -- 否 --> S11["503 支付尚未配置完成"]
+    S1 -- 是 --> S2["生成 order_id<br/>拼接 success_url / cancel_url"]
+    S2 --> S3["stripe.checkout.Session.create()<br/>mode=payment, line_items=[price x1]<br/>metadata={user_id, order_id}<br/>idempotency_key=order_id"]
+    S3 -- 创建失败 --> S31["502 创建支付会话失败"]
+    S3 -- 成功 --> S4["create_order(session_id, checkout_url, order_id)<br/>status=pending"]
+    S4 --> S5["返回 Stripe 托管结账页 URL → 浏览器跳转"]
+    S5 --> S6["用户在 Stripe 完成支付"]
+    S6 --> S7["POST /api/membership/webhook<br/>不挂站点鉴权<br/>router.py:269"]
+    S7 --> S8["读取原始 body + Stripe-Signature<br/>Webhook.construct_event() 验签"]
+    S8 -- 验签失败 --> S81["400 签名校验失败"]
+    S8 -- 成功 --> S9{"event.type==checkout.session.completed<br/>且 payment_status==paid?"}
+    S9 -- 否 --> S10["仅返回 received=true，不开通"]
+    S9 -- 是 --> SV["grant_vip(session_id, event_id,<br/>amount_total, currency)"]
+    S6 -. 浏览器回跳 .-> SR["/?checkout=success|cancel<br/>页面重载后 loadMembership() 刷新会员态"]
+
+    V --> GV1{"金额 == 990 分<br/>币种 == cny?"}
+    SV --> GV1
+    GV1 -- 否 --> GVX["不开通，返回 False"]
+    GV1 -- 是 --> GV2{"event_id 去重<br/>INSERT processed_events"}
+    GV2 -- 重复 --> GVX
+    GV2 -- 新增成功 --> GV3["UPDATE orders SET status='paid'<br/>WHERE id 或 stripe_session_id 匹配<br/>AND status='pending'"]
+    GV3 -- rowcount != 1 --> GVX
+    GV3 -- rowcount == 1 --> GV4["UPDATE users SET is_vip = 1"]
+    GV4 --> END["返回会员状态 / Pro 功能解锁<br/>require_vip / check_summary_quota 放行"]
+```
+
+订单状态流转：
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: POST /checkout 创建订单
+    pending --> paid: mock/confirm 或 webhook 调用 grant_vip
+    pending --> canceled: mock/cancel（仅 Mock 模式）
+    paid --> [*]: 已开通 VIP，不发重复权益
+    canceled --> [*]: 不发放权益
+```
+
+关键实现位置：`app/features/membership/router.py:140`（checkout）、`app/features/membership/router.py:207`（mock/confirm）、`app/features/membership/router.py:252`（mock/cancel）、`app/features/membership/router.py:269`（webhook）、`app/features/membership/service.py:170`（grant_vip）。本地 `.env` 已配置 Stripe 沙盒支付（当前为 `PAYMENT_MODE=stripe`），如需回退可在 `.env` 改回 `PAYMENT_MODE=mock` 并重启；Stripe 取消回跳仅由前端页面处理，不调用服务端取消接口，订单仍保持 `pending` 供下次复用。
+
 ## API 列表
 
 | 方法 | 路径 | 鉴权 | 说明 |
@@ -63,7 +139,7 @@ Pro 会员为人民币 **¥9.9 永久买断**，通过 Stripe Checkout Session �
 
 ## 安全与幂等设计
 
-- 站点访问密码仍作为全站入口门槛；JWT 是独立的用户身份层，二者密钥域分离。
+- 会员账号登录是全站功能门槛（未登录返回 401）；站点访问密码已留空关闭，JWT 与站点密钥域分离。
 - 密码以 PBKDF2-HMAC-SHA256（20 万轮）+ 每用户随机 salt 存储，不明文保存。
 - JWT（HS256，30 天有效）存放于 `HttpOnly` + `SameSite=Lax` Cookie，HTTPS 部署请同时设置 `COOKIE_SECURE=true`。
 - Checkout Session 带上 `idempotency_key=订单ID`；pending 订单直接复用，避免重复付款。

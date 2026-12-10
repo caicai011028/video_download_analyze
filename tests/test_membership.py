@@ -34,12 +34,12 @@ def test_register_and_login(client):
     assert good.json()["authenticated"] is True
 
 
-def test_register_requires_site_password(client):
+def test_register_is_open_without_site_password(client):
     response = client.post(
         "/api/membership/register",
         json={"email": _unique_email("noauth"), "password": "password123"},
     )
-    assert response.status_code == 401
+    assert response.status_code == 200
 
 
 def test_duplicate_email_rejected(client):
@@ -107,19 +107,31 @@ def test_mock_cancel_prevents_payment(free_client):
 def test_checkout_requires_login(client):
     client.post("/api/auth/login", json={"password": "test-password"})
     response = client.post("/api/membership/checkout")
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 def test_grant_vip_rejects_wrong_amount_and_currency():
     assert service.grant_vip(order_id="does-not-exist", amount=1, currency="usd") is False
 
 
-def test_daily_quota_blocks_after_limit():
-    # 用独立用户键直接验证原子计数
+def test_daily_summary_quota_blocks_after_limit():
     key = f"test:{time.time_ns()}"
     results = [service.consume_summary_quota(key, 3)[0] for _ in range(4)]
     assert results == [True, True, True, False]
     assert service.remaining_summary_quota(key, 3) == 0
+
+
+def test_daily_download_quota_blocks_after_limit(free_client, monkeypatch):
+    monkeypatch.setattr("app.routes.security._resolve_ips", lambda host: ["93.184.216.34"])
+    monkeypatch.setattr("app.routes.task_service.create", lambda *args, **kwargs: "task-id")
+    url = "https://example.com/video"
+    codes = [free_client.post("/api/download", json={"urls": [url]}).status_code for _ in range(11)]
+    assert codes == [200] * 10 + [429]
+    status = free_client.get("/api/membership/status").json()
+    assert status["daily_download_limit"] == 10
+    assert status["download_remaining"] == 0
+    # 下载额度与总结额度互不影响
+    assert status["daily_summary_limit"] == 3
 
 
 def test_vip_has_unlimited_summary(vip_client, monkeypatch):

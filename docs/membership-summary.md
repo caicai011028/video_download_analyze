@@ -71,7 +71,8 @@ SQLite 文件默认 `data/whalesave.db`（`.gitignore` 忽略，Docker 挂载 `.
 | 字幕提取 | `POST /api/subtitles` | `require_vip` |
 | 翻译 | `POST /api/translate` | `require_vip` |
 | ZIP 打包 | `GET /api/files?archive=1` | `require_vip` |
-| 视频总结 | `POST /api/summary` | `check_summary_quota`（免费 10 次/日） |
+| 下载（基础单链接） | `POST /api/download` | 免费 10 次/日（VIP 无限；Pro 特性另需 VIP） |
+| 视频总结 | `POST /api/summary` | `check_summary_quota`（免费 3 次/日） |
 | 结构化总结 | `POST /api/summary/structured` | `check_summary_quota` |
 | 学习分析 | `POST /api/learning/analyze` | `check_summary_quota` |
 
@@ -93,7 +94,7 @@ SQLite 文件默认 `data/whalesave.db`（`.gitignore` 忽略，Docker 挂载 `.
 | `PAYMENT_MODE` | `mock`（默认，离线）或 `stripe`（真实支付） |
 | `JWT_SECRET_KEY` / `JWT_TTL_DAYS` | JWT 签名密钥与有效期（天） |
 | `DATABASE_PATH` | SQLite 路径，默认 `data/whalesave.db` |
-| `FREE_DAILY_SUMMARY_LIMIT` | 免费每日总结次数，默认 10 |
+| `FREE_DAILY_SUMMARY_LIMIT` / `FREE_DAILY_DOWNLOAD_LIMIT` | 免费每日总结（默认 3）/ 下载（默认 10）次数，两项独立计数 |
 | `PUBLIC_BASE_URL` | Stripe 回跳域名 |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID_CNY9` | 真实支付必填 |
 

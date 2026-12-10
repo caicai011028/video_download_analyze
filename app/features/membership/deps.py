@@ -5,7 +5,12 @@ from fastapi import Depends, HTTPException, Request
 
 from ... import security as core_security
 from .config import config
-from .service import User, consume_summary_quota, decode_access_token
+from .service import (
+    User,
+    consume_download_quota,
+    consume_summary_quota,
+    decode_access_token,
+)
 
 TOKEN_COOKIE = "whalesave_token"
 
@@ -16,6 +21,13 @@ def get_current_user(request: Request) -> User | None:
     if not token:
         return None
     return decode_access_token(token)
+
+
+def require_member(user: User | None = Depends(get_current_user)) -> User:
+    """会员账号门禁：未登录返回 401。"""
+    if user is None:
+        raise HTTPException(status_code=401, detail="请先登录会员账号")
+    return user
 
 
 def require_vip(user: User | None = Depends(get_current_user)) -> User:
@@ -47,5 +59,21 @@ def check_summary_quota(
         raise HTTPException(
             status_code=429,
             detail=f"免费用户每日最多 {config.free_daily_summary_limit} 次 AI 总结，升级 Pro 可无限使用",
+        )
+    return user
+
+
+def check_download_quota(
+    key: str = Depends(user_key),
+    user: User | None = Depends(get_current_user),
+) -> User | None:
+    """基础下载门禁：VIP 无限；免费用户按自然日限额，超额返回 429。"""
+    if user is not None and user.is_vip:
+        return user
+    allowed, _remaining = consume_download_quota(key, config.free_daily_download_limit)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"免费用户每日最多 {config.free_daily_download_limit} 次下载，升级 Pro 可无限使用",
         )
     return user
