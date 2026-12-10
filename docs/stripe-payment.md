@@ -9,7 +9,7 @@ Pro 会员为人民币 **¥9.9 永久买断**，通过 Stripe Checkout Session �
 | 支付渠道 | 状态 | 说明 |
 | --- | --- | --- |
 | 银行卡支付（Stripe Checkout） | 已开发完毕 | Mock 离线链路与 Stripe 真实 Checkout Session、webhook 验签、幂等开通均已实现；配置密钥与价格 ID 后即可联调/上线。 |
-| 微信支付 | 未开始 | 尚未接入微信支付下单、回调验签与权益开通逻辑，当前不可用。 |
+| 微信支付（Stripe Checkout） | 已开发完毕 | Stripe 托管 Checkout 页面同时展示银行卡与微信支付；二维码由 Stripe 生成，webhook 验签后复用同一幂等开通逻辑。需在 Stripe Dashboard 启用 WeChat Pay 后使用。 |
 
 权益门禁（服务端权威判断）：
 
@@ -51,6 +51,8 @@ Pro 会员为人民币 **¥9.9 永久买断**，通过 Stripe Checkout Session �
    生产部署：Dashboard → Developers → Webhooks → Add endpoint，URL 填 `https://你的域名/api/membership/webhook`，事件选 `checkout.session.completed`，复制签名密钥填入同一变量。
 5. `.env` 设 `PAYMENT_MODE=stripe`、`PUBLIC_BASE_URL=https://你的域名`（用于成功/取消回跳），重启服务。
 6. 用测试卡 `4242 4242 4242 4242`、任意未来到期日、任意 CVC 支付 `¥9.9`。Stripe 会向 webhook 发送 `checkout.session.completed`，服务端验签通过且金额/币种正确后开通会员。测试模式不扣真钱。
+
+Stripe Checkout 页面同时提供银行卡与微信支付选项，前端无需选择渠道。使用微信支付前，需在 Dashboard → Payment methods 启用 **WeChat Pay**；用户选择微信支付后由 Stripe 展示二维码，扫码并在托管页授权即可。支付回调仍发送至 `/api/membership/webhook`，事件处理与权益开通逻辑不变。
 
 真实支付前请确认你的 Stripe 账户支持 CNY 收款；若不支持，需要改用其他币种或支付渠道（属于新需求）。
 

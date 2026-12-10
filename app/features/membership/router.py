@@ -180,6 +180,8 @@ def checkout(
             mode="payment",
             client_reference_id=user.id,
             metadata={"user_id": user.id, "order_id": order_id},
+            payment_method_types=["card", "wechat_pay"],
+            payment_method_options={"wechat_pay": {"client": "web"}},
             success_url=success_url,
             cancel_url=cancel_url,
             idempotency_key=order_id,

@@ -1,11 +1,18 @@
 """会员体系测试：注册登录、JWT、Mock 支付、幂等、门禁、每日配额。"""
 from __future__ import annotations
 
+import importlib
+import sys
 import time
+from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from app.features.membership import db, service
+from app.features.membership.config import config
+
+membership_router = importlib.import_module("app.features.membership.router")
 
 
 def _unique_email(prefix: str) -> str:
@@ -171,3 +178,42 @@ def test_webhook_requires_config_in_mock_mode(client):
     # Mock 模式下 webhook 直接返回成功，不触发验签
     response = client.post("/api/membership/webhook", json={})
     assert response.status_code == 200
+
+
+def test_stripe_checkout_offers_card_and_wechat_pay(free_client, monkeypatch):
+    calls = []
+
+    class Session:
+        @staticmethod
+        def create(**kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(
+                id=f"cs_test_{time.time_ns()}",
+                url="https://checkout.stripe.com/test-session",
+            )
+
+    monkeypatch.setattr(
+        membership_router,
+        "config",
+        replace(
+            config,
+            payment_mode="stripe",
+            stripe_secret_key="sk_test_123",
+            stripe_webhook_secret="whsec_test",
+            stripe_price_id_cny9="price_test_cny9",
+        ),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "stripe",
+        SimpleNamespace(
+            api_key=None,
+            checkout=SimpleNamespace(Session=Session),
+        ),
+    )
+
+    response = free_client.post("/api/membership/checkout")
+    assert response.status_code == 200
+    assert len(calls) == 1
+    assert calls[0]["payment_method_types"] == ["card", "wechat_pay"]
+    assert calls[0]["payment_method_options"] == {"wechat_pay": {"client": "web"}}
