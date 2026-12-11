@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick } from 'vue'
+import { ref, nextTick } from 'vue'
 import { store, showToast } from '../store'
 import { requireVip, toggleCookieBox, scrollTo } from '../actions'
 import { useDownload } from '../composables/useDownload'
@@ -12,8 +12,21 @@ const download = useDownload(async (url) => {
   scrollTo('#workbench')
 })
 
+const urlInput = ref(null)
+const batchInput = ref(null)
+
 function setMode(mode) {
   store.mode = mode
+}
+
+function clearUrl() {
+  store.url = ''
+  urlInput.value?.focus()
+}
+
+function clearBatchUrls() {
+  store.batchUrls = ''
+  batchInput.value?.focus()
 }
 
 async function probe() {
@@ -57,7 +70,8 @@ function clearCookie() {
       <div class="input-row" v-show="store.mode === 'single'">
         <label class="input-wrap">
           <svg><use href="#i-link"/></svg>
-          <input v-model="store.url" type="url" inputmode="url" autocomplete="off" placeholder="粘贴视频链接，支持 YouTube / B站 平台" @keyup.enter="probe" />
+          <input ref="urlInput" v-model="store.url" type="url" inputmode="url" autocomplete="off" placeholder="粘贴视频链接，支持 YouTube / B站 平台" @keyup.enter="probe" />
+          <button v-if="store.url" class="input-clear" type="button" aria-label="清除链接" title="清除链接" @click.stop="clearUrl"><svg><use href="#i-close"/></svg></button>
         </label>
         <button class="btn btn--primary btn--large" type="button" @click="probe"><svg><use href="#i-download"/></svg> 解析视频</button>
       </div>
@@ -66,7 +80,10 @@ function clearCookie() {
       </div>
 
       <div class="batch-row" v-show="store.mode === 'batch'">
-        <textarea v-model="store.batchUrls" rows="4" placeholder="每行一个链接，或直接粘贴播放列表链接…"></textarea>
+        <div class="batch-input-wrap">
+          <textarea ref="batchInput" v-model="store.batchUrls" rows="4" placeholder="每行一个链接，或直接粘贴播放列表链接…"></textarea>
+          <button v-if="store.batchUrls" class="input-clear input-clear--batch" type="button" aria-label="清除链接" title="清除链接" @click="clearBatchUrls"><svg><use href="#i-close"/></svg></button>
+        </div>
         <button class="btn btn--primary btn--large" type="button" @click="batchDownload"><svg><use href="#i-layers"/></svg> 开始批量下载</button>
       </div>
 

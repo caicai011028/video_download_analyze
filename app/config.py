@@ -56,6 +56,11 @@ def _env_int(name: str, default: int, minimum: int = 0) -> int:
     return max(minimum, value)
 
 
+def _env_path(name: str, default: Path) -> Path:
+    raw = os.getenv(name, "").strip()
+    return Path(raw) if raw else default
+
+
 def _detect_ffmpeg_location() -> str:
     """按显式配置、系统 PATH、项目自带 ffmpeg 的顺序探测可执行文件。"""
     configured = os.getenv("FFMPEG_LOCATION", "").strip()
@@ -86,8 +91,8 @@ def _detect_ffmpeg_location() -> str:
 class Settings:
     app_name: str = os.getenv("APP_NAME", "鲸存 WhaleSave")
     base_dir: Path = BASE_DIR
-    download_dir: Path = Path(os.getenv("DOWNLOAD_DIR", str(BASE_DIR / "downloads")))
-    tmp_dir: Path = Path(os.getenv("TMP_DIR", str(BASE_DIR / "tmp")))
+    download_dir: Path = _env_path("DOWNLOAD_DIR", BASE_DIR / "downloads")
+    tmp_dir: Path = _env_path("TMP_DIR", BASE_DIR / "tmp")
 
     access_password: str = os.getenv("ACCESS_PASSWORD", "").strip()
     secret_key: str = os.getenv("SECRET_KEY", "dev-only-secret-change-me")

@@ -112,6 +112,12 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .input-wrap:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37,99,235,.09); }
 .input-wrap svg { color: #94a3b8; flex: none; }
 .input-wrap input { width: 100%; height: 50px; border: 0; outline: 0; background: transparent; color: var(--ink); }
+.input-clear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #94a3b8; cursor: pointer; transition: color .2s, background .2s; }
+.input-clear:hover { color: var(--ink); background: #eef2f7; }
+.input-clear svg { width: 15px; height: 15px; }
+.batch-input-wrap { position: relative; }
+.input-clear--batch { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.9); }
+.batch-input-wrap textarea { padding-right: 42px; }
 .batch-row textarea, .tool-card textarea, .tool-card select, .modal input { width: 100%; border: 1.5px solid #dbe3ef; border-radius: 13px; padding: 12px 14px; outline: 0; background: #fff; color: var(--ink); resize: vertical; }
 .batch-row textarea:focus, .tool-card textarea:focus, .tool-card select:focus, .modal input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37,99,235,.09); }
 .batch-row .btn { margin-top: 10px; }
