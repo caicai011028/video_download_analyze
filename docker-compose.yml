@@ -5,7 +5,8 @@ services:
     container_name: whalesave
     restart: unless-stopped
     ports:
-      - "${PORT:-8000}:8000"
+      # 对外只暴露 nginx（托管前端 + 反代 /api），后端 8000 仅在容器内监听
+      - "${WEB_PORT:-8080}:80"
     environment:
       APP_NAME: "${APP_NAME:-鲸存 WhaleSave}"
       ACCESS_PASSWORD: "${ACCESS_PASSWORD:?请在 .env 中设置 ACCESS_PASSWORD}"
@@ -31,6 +32,7 @@ services:
       JWT_TTL_DAYS: "${JWT_TTL_DAYS:-30}"
       DATABASE_PATH: "${DATABASE_PATH:-/app/data/whalesave.db}"
       FREE_DAILY_SUMMARY_LIMIT: "${FREE_DAILY_SUMMARY_LIMIT:-3}"
+      FREE_DAILY_LEARNING_LIMIT: "${FREE_DAILY_LEARNING_LIMIT:-3}"
       FREE_DAILY_DOWNLOAD_LIMIT: "${FREE_DAILY_DOWNLOAD_LIMIT:-10}"
       PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-}"
       STRIPE_SECRET_KEY: "${STRIPE_SECRET_KEY:-}"

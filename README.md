@@ -16,18 +16,19 @@
 bash scripts/start.sh
 ```
 
-启动后访问：
+启动后端后：
 
-- 首页：<http://localhost:8000>
+- 后端仅提供 API（8000 端口不再托管页面，访问根路径返回 404）
 - API 文档：<http://localhost:8000/docs>
 - 健康检查：<http://localhost:8000/healthz>
+- 页面请通过前端开发服务器访问：<http://localhost:5173>
 
-也可以手动启动：
+也可以手动启动后端：
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+.\.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 ## 前端开发（Vue3）
@@ -114,7 +115,9 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-`docker-compose.yml` 强制要求 `ACCESS_PASSWORD` 和 `SECRET_KEY`，并将 `ALLOW_LOCAL_URLS` 固定为 `false`。服务默认监听 8000 端口，提供 `/healthz` 健康检查。若通过 HTTPS 反向代理访问，请将 `COOKIE_SECURE=true`、`TRUST_PROXY=true`。
+镜像内由 nginx（对外 `80`，compose 默认映射为主机 `${WEB_PORT:-8080}`）托管前端构建产物，并将 `/api`、`/healthz` 反向代理到容器内 `127.0.0.1:8000` 的后端；后端不再直接对外提供页面。部署后访问 <http://localhost:8080>（或自定义 `WEB_PORT`）。
+
+`docker-compose.yml` 强制要求 `ACCESS_PASSWORD` 和 `SECRET_KEY`，并将 `ALLOW_LOCAL_URLS` 固定为 `false`。后端提供 `/healthz` 健康检查。生产部署务必把 `PUBLIC_BASE_URL` 设为对外访问地址（如 `http://域名:8080`，勿用内部 8000），用于支付回跳。若通过 HTTPS 反向代理访问，请将 `COOKIE_SECURE=true`、`TRUST_PROXY=true`。
 
 本地非 Docker 运行仍可使用 `scripts/start.ps1` 或 `scripts/start.sh`；项目已自带 ffmpeg，无需额外安装。如需改用自定义 ffmpeg，可通过 `FFMPEG_LOCATION` 指定可执行文件或目录。
 
