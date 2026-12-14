@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import subprocess
 import types
 from dataclasses import replace
@@ -352,6 +353,28 @@ def test_friendly_error_hints_cookie_config():
     )
     assert message == "该视频暂不可用，请粘贴你的 Cookie 后重试"
     assert "YTDLP_COOKIES_FILE" not in message
+
+
+def test_friendly_error_hints_http_412():
+    message = service._friendly_error(
+        "ERROR: Unable to download webpage: HTTP Error 412: Precondition Failed",
+        "https://example.com/watch?v=v1",
+    )
+    assert "412" in message
+    assert "登录态" in message
+
+
+def test_log_ytdlp_failure_redacts_cookie_and_url(caplog):
+    url = "https://example.com/watch?v=secret-token"
+    with caplog.at_level(logging.WARNING, logger="whalesave.ytdlp"):
+        service._log_ytdlp_failure(
+            f"Cookie: SESSDATA=super-secret\nERROR: HTTP Error 412\nURL: {url}",
+            url,
+        )
+    assert "secret-token" not in caplog.text
+    assert "super-secret" not in caplog.text
+    assert "[已隐藏]" in caplog.text
+    assert "412" in caplog.text
 
 
 def test_flatten_fails_fast_on_short_link_error(monkeypatch):

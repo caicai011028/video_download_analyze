@@ -36,6 +36,7 @@ _NETSCAPE_HEADERS = ("# Netscape HTTP Cookie File", "# HTTP Cookie File")
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _PROGRESS_RE = re.compile(r"\[download\]\s+(\d{1,3}(?:\.\d+)?)%")
 _SPEED_RE = re.compile(r"\bat\s+([\d.]+)\s*(B|KiB|MiB)/s\b", re.I)
+_REDACT_LOG_RE = re.compile(r"(?i)(cookie|authorization|set-cookie)\s*:\s*[^\r\n]+")
 _MAX_FORMATS = 40
 _CONCURRENT_FRAGMENTS = 4
 _DOUYIN_VIDEO_RE = re.compile(r"^https?://(?:www\.)?douyin\.com/video/(\d+)(?:[/?#]|$)")
@@ -255,6 +256,13 @@ def _clean_line(raw: str) -> str:
     return _ANSI_RE.sub("", raw).rstrip()
 
 
+def _log_ytdlp_failure(stderr: str, url: str) -> None:
+    """记录脱敏后的 yt-dlp 错误输出，便于定位上游站点的访问限制。"""
+    text = stderr.replace(url, "[链接]")
+    text = _REDACT_LOG_RE.sub(r"\1: [已隐藏]", text)
+    logger.warning("yt-dlp 执行失败（已脱敏）:\n%s", text[-4000:])
+
+
 def _friendly_error(stderr: str, url: str) -> str:
     text = stderr.replace(url, "[链接]")
     lowered = text.lower()
@@ -263,6 +271,8 @@ def _friendly_error(stderr: str, url: str) -> str:
         ("video unavailable", "视频不可用或已被删除"),
         ("sign in to confirm", "平台要求登录验证，请使用可公开访问的链接"),
         ("unsupported url", "不支持该链接或平台"),
+        ("http error 412", "目标站点返回 412，可能需要登录态或触发访问限制，请提供 Cookie 或改用公开链接"),
+        ("412 precondition failed", "目标站点返回 412，可能需要登录态或触发访问限制，请提供 Cookie 或改用公开链接"),
         ("http error 403", "目标站点拒绝访问"),
         ("http error 404", "资源不存在"),
         ("ffmpeg", _FFMPEG_ERROR),
@@ -298,6 +308,7 @@ def _run_json(
     except subprocess.TimeoutExpired as exc:
         raise HTTPException(status_code=504, detail="解析超时，请稍后重试") from exc
     if completed.returncode != 0:
+        _log_ytdlp_failure(completed.stderr, url)
         raise HTTPException(status_code=400, detail=_friendly_error(completed.stderr, url))
     results: list[dict[str, Any]] = []
     for line in completed.stdout.splitlines():
@@ -624,7 +635,9 @@ def _run_download(
     if should_cancel and should_cancel():
         raise DownloadCanceled("任务已取消")
     if process.returncode != 0:
-        raise DownloadError(_friendly_error("\n".join(tail), display_url))
+        raw_output = "\n".join(tail)
+        _log_ytdlp_failure(raw_output, display_url)
+        raise DownloadError(_friendly_error(raw_output, display_url))
 
     candidates = [Path(item) for item in printed_paths if Path(item).is_file()]
     if not candidates:
