@@ -184,7 +184,8 @@ function askPreset(question) {
           <template v-else-if="unsupported">{{ UNSUPPORTED_TEXT }}</template>
           <template v-else-if="!store.learning.data">解析视频后自动生成总结。</template>
           <template v-else>
-            <p v-if="learning.result.value.subtitle_source === 'bilibili_ai'" class="vlc-source">当前使用 B站 AI 字幕，内容可能不完全准确。</p>
+            <p v-if="learning.result.value.notice" class="vlc-notice">{{ learning.result.value.notice }}</p>
+            <!-- <p v-if="learning.result.value.subtitle_source === 'bilibili_ai'" class="vlc-source">当前使用 B站 AI 字幕，内容可能不完全准确。</p> -->
             <div class="vlc-summary__lead">{{ learning.result.value.summary || '暂无概述' }}</div>
             <div class="vlc-summary__title">核心要点</div>
             <div class="vlc-point" v-for="(item, index) in learning.highlights.value" :key="index">

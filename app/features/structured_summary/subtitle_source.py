@@ -160,17 +160,48 @@ def load_download_task_subtitles(download_task_id: str) -> list[SubtitleSegment]
     return _best_segments(files)
 
 
+_NON_CHINESE_NOTICE = "当前字幕为非中文来源，该视频暂无可用的中文字幕。"
+
+
+def _is_chinese_text(text: str) -> bool:
+    """判断文本是否包含中文字符（用于确认字幕内容语言，而非仅依赖轨道标签）。"""
+    return bool(re.search(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]", text))
+
+
+def _content_is_chinese(segments: list[SubtitleSegment]) -> bool:
+    """抽样统计字幕内容，中文字符占多数的片段超过一半即视为中文字幕。"""
+    if not segments:
+        return False
+    sample = segments[: min(len(segments), 50)]
+    chinese_lines = sum(1 for segment in sample if _is_chinese_text(segment.text))
+    return chinese_lines > len(sample) / 2
+
+
+def _join_notices(*parts: str | None) -> str | None:
+    merged = "；".join(part for part in parts if part)
+    return merged or None
+
+
+def _with_language_notice(
+    segments: list[SubtitleSegment], base_notice: str | None
+) -> str | None:
+    """中文优先策略下，若最终字幕内容非中文则明确标注，避免误以为是中文字幕。"""
+    if _content_is_chinese(segments):
+        return base_notice
+    return _join_notices(base_notice, _NON_CHINESE_NOTICE)
+
+
 def get_subtitle_segments(
     url: str | None,
     download_task_id: str | None,
     cookie_content: str | None = None,
 ) -> tuple[list[SubtitleSegment], SubtitleSource, str | None]:
-    """返回字幕片段、来源标签与用户提示。"""
+    """返回字幕片段、来源标签与用户提示。中文轨道严格优先，非中文结果会标注。"""
     if download_task_id:
         segments = load_download_task_subtitles(download_task_id)
         if not segments:
             raise HTTPException(status_code=400, detail="该下载任务没有可总结的字幕文件")
-        return segments, "local_task", None
+        return segments, "local_task", _with_language_notice(segments, None)
 
     if not url:
         raise HTTPException(status_code=400, detail="需要提供 B 站视频链接")
@@ -179,7 +210,7 @@ def get_subtitle_segments(
     try:
         segments = fetch_creator_subtitles(url, cookie_content=cookie_content)
         if segments:
-            return segments, "bilibili_direct", None
+            return segments, "bilibili_direct", _with_language_notice(segments, None)
         notices.append("未找到创作者上传字幕")
     except LoginRequiredSubtitle:
         notices.append("该视频字幕需要登录")
@@ -195,7 +226,9 @@ def get_subtitle_segments(
             return (
                 segments,
                 "bilibili_ai",
-                "当前使用 B站 AI 字幕，内容可能不完全准确。",
+                _with_language_notice(
+                    segments, "当前使用 B站 AI 字幕，内容可能不完全准确。"
+                ),
             )
         notices.append("未找到可读取的公开 AI 字幕")
     except NoCreatorSubtitle:
@@ -211,7 +244,9 @@ def get_subtitle_segments(
                 return (
                     segments,
                     "bilibili_ai",
-                    "当前使用 B站 AI 字幕，内容可能不完全准确。",
+                    _with_language_notice(
+                        segments, "当前使用 B站 AI 字幕，内容可能不完全准确。"
+                    ),
                 )
             notices.append("未找到可读取的 AI 字幕")
         except BilibiliSubtitleError as exc:
@@ -220,7 +255,9 @@ def get_subtitle_segments(
 
     segments = fetch_ytdlp_manual_subtitles(url, cookie_content)
     if segments:
-        return segments, "yt_dlp", "；".join(notices) or None
+        return segments, "yt_dlp", _with_language_notice(
+            segments, "；".join(notices) or None
+        )
     raise HTTPException(
         status_code=400,
         detail="；".join(notices) or "未找到可读取的字幕，且公开字幕回退为空。",

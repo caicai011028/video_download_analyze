@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib
+import time
 from types import SimpleNamespace
 
 from app.features.structured_summary.models import VideoSummaryResult
@@ -86,6 +87,35 @@ def test_analyze_endpoint(authed_client, monkeypatch):
         "max_length": 1500,
         "cookie": "SESSDATA=abc; bili_jct=def",
     }
+
+
+def test_analyze_uses_independent_learning_quota(authed_client, monkeypatch):
+    monkeypatch.setattr(router_module, "analyze", lambda *args, **kwargs: _analysis())
+    payload = {"download_task_id": "task-1"}
+    codes = [
+        authed_client.post("/api/learning/analyze", json=payload).status_code
+        for _ in range(4)
+    ]
+    assert codes == [200, 200, 200, 429]
+
+
+def test_learning_works_after_summary_quota_exhausted(client, monkeypatch):
+    from app.features.membership import service as membership_service
+
+    assert client.post("/api/auth/login", json={"password": "test-password"}).status_code == 200
+    email = f"learning-quota-{time.time_ns()}@example.com"
+    response = client.post(
+        "/api/membership/register", json={"email": email, "password": "password123"}
+    )
+    user_id = response.json()["user"]["id"]
+
+    # 模拟视频解析/总结把 3 次额度用尽
+    for _ in range(3):
+        membership_service.consume_summary_quota(f"user:{user_id}", 3)
+
+    monkeypatch.setattr(router_module, "analyze", lambda *args, **kwargs: _analysis())
+    response = client.post("/api/learning/analyze", json={"download_task_id": "task-1"})
+    assert response.status_code == 200
 
 
 def test_analyze_rejects_empty_payload(authed_client):

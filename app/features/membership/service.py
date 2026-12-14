@@ -258,6 +258,15 @@ def remaining_summary_quota(user_key: str, limit: int) -> int:
     return _remaining_feature_quota(user_key, "summary", limit)
 
 
+def consume_learning_quota(user_key: str, limit: int) -> tuple[bool, int]:
+    """原子扣减当日视频学习次数。VIP 不调用本函数。"""
+    return _consume_feature_quota(user_key, "learning", limit)
+
+
+def remaining_learning_quota(user_key: str, limit: int) -> int:
+    return _remaining_feature_quota(user_key, "learning", limit)
+
+
 def consume_download_quota(user_key: str, limit: int) -> tuple[bool, int]:
     """原子扣减当日基础下载次数。VIP 不调用本函数。"""
     return _consume_feature_quota(user_key, "download", limit)

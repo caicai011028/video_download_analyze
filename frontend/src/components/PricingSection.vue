@@ -42,6 +42,7 @@ import { openVipModal } from '../store'
         </button>
       </article>
     </div>
-    <p class="pricing-note">Pro 会员永久买断 ¥9.9，一次支付永久解锁。{{ store.membership.authenticated ? `今日剩余 AI 总结 ${store.membership.remaining} 次。` : '登录后可查看免费额度。' }}</p>
+    <!-- <p class="pricing-note">Pro 会员永久买断 ¥9.9，一次支付永久解锁。{{ store.membership.authenticated ? `今日剩余 AI 总结 ${store.membership.remaining} 次。` : '登录后可查看免费额度。' }}</p> -->
+    <p class="pricing-note">Pro 会员永久买断 ¥9.9，一次支付永久解锁。</p>
   </section>
 </template>

@@ -8,6 +8,7 @@ from .config import config
 from .service import (
     User,
     consume_download_quota,
+    consume_learning_quota,
     consume_summary_quota,
     decode_access_token,
 )
@@ -59,6 +60,22 @@ def check_summary_quota(
         raise HTTPException(
             status_code=429,
             detail=f"免费用户每日最多 {config.free_daily_summary_limit} 次 AI 总结，升级 Pro 可无限使用",
+        )
+    return user
+
+
+def check_learning_quota(
+    key: str = Depends(user_key),
+    user: User | None = Depends(get_current_user),
+) -> User | None:
+    """视频学习分析门禁：VIP 无限；免费用户按自然日限额，超额返回 429。"""
+    if user is not None and user.is_vip:
+        return user
+    allowed, _remaining = consume_learning_quota(key, config.free_daily_learning_limit)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"免费用户每日最多 {config.free_daily_learning_limit} 次视频学习分析，升级 Pro 可无限使用",
         )
     return user
 

@@ -205,3 +205,38 @@ def test_fetch_creator_subtitles_detects_login_requirement(monkeypatch):
 
     with pytest.raises(LoginRequiredSubtitle):
         fetch_creator_subtitles(URL)
+
+
+def test_chinese_subtitle_tracks_rank_before_english():
+    """中文（含繁体/粤语）轨道必须严格排在英文及其它语言之前。"""
+    zh = client_module._language_sort_key("zh-Hans")
+    zh_hant = client_module._language_sort_key("zh-Hant")
+    cantonese = client_module._language_sort_key("yue")
+    en = client_module._language_sort_key("en-US")
+
+    assert zh[0] == 0
+    assert zh_hant[0] == 0
+    assert cantonese[0] == 0
+    assert en[0] == 1
+    assert zh < en
+    assert zh_hant < en
+    assert cantonese < en
+
+
+def test_ai_creator_track_sorting_prefers_chinese():
+    """创作者字幕与 AI 字幕的排序都应为中文优先。"""
+    creators = [
+        {"lan": "en-US"},
+        {"lan": "zh-CN"},
+        {"lan": "ja"},
+    ]
+    creators_sorted = sorted(creators, key=client_module._language_rank)
+    assert creators_sorted[0]["lan"] == "zh-CN"
+
+    ai_tracks = [
+        {"lan": "ai-en"},
+        {"lan": "ai-zh-Hans"},
+        {"lan": "ai-ja"},
+    ]
+    ai_sorted = sorted(ai_tracks, key=client_module._ai_language_rank)
+    assert ai_sorted[0]["lan"] == "ai-zh-Hans"

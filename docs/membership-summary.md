@@ -22,10 +22,10 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `config.py` | 读取 `JWT_*`、`STRIPE_*`、`PAYMENT_MODE`、`DATABASE_PATH`、`FREE_DAILY_SUMMARY_LIMIT` |
+| `config.py` | 读取 `JWT_*`、`STRIPE_*`、`PAYMENT_MODE`、`DATABASE_PATH`、`FREE_DAILY_SUMMARY_LIMIT`、`FREE_DAILY_LEARNING_LIMIT` |
 | `db.py` | sqlite3 连接上下文（线程锁 + 事务）、四张表初始化 |
 | `service.py` | 密码哈希、JWT 签发解析、订单管理、`grant_vip()` 幂等开通、每日配额原子计数 |
-| `deps.py` | `get_current_user` / `require_vip` / `check_summary_quota` 依赖 |
+| `deps.py` | `get_current_user` / `require_vip` / `check_summary_quota` / `check_learning_quota` 依赖 |
 | `models.py` | 请求响应 Pydantic 模型 |
 | `router.py` | 9 个会员端点 |
 | `registration.py` | `install(app)`，初始化建表并挂载路由 |
@@ -73,10 +73,10 @@ SQLite 文件默认 `data/whalesave.db`（`.gitignore` 忽略，Docker 挂载 `.
 | ZIP 打包 | `GET /api/files?archive=1` | `require_vip` |
 | 下载（基础单链接） | `POST /api/download` | 免费 10 次/日（VIP 无限；Pro 特性另需 VIP） |
 | 视频总结 | `POST /api/summary` | `check_summary_quota`（免费 3 次/日） |
-| 结构化总结 | `POST /api/summary/structured` | `check_summary_quota` |
-| 学习分析 | `POST /api/learning/analyze` | `check_summary_quota` |
+| 结构化总结 | `POST /api/summary/structured` | `check_summary_quota`（与视频总结共用额度） |
+| 学习分析 | `POST /api/learning/analyze` | `check_learning_quota`（免费 3 次/日，与总结额度独立） |
 
-免费额度按登录 `user_id` / 未登录 `client_ip`，Asia/Shanghai 自然日 0 点重置；VIP 无限。
+免费额度按登录 `user_id` / 未登录 `client_ip`，Asia/Shanghai 自然日 0 点重置；VIP 无限。总结、学习、下载三项额度独立计数，互不挤占。
 
 ## 前端改造
 
@@ -94,7 +94,7 @@ SQLite 文件默认 `data/whalesave.db`（`.gitignore` 忽略，Docker 挂载 `.
 | `PAYMENT_MODE` | `mock`（默认，离线）或 `stripe`（真实支付） |
 | `JWT_SECRET_KEY` / `JWT_TTL_DAYS` | JWT 签名密钥与有效期（天） |
 | `DATABASE_PATH` | SQLite 路径，默认 `data/whalesave.db` |
-| `FREE_DAILY_SUMMARY_LIMIT` / `FREE_DAILY_DOWNLOAD_LIMIT` | 免费每日总结（默认 3）/ 下载（默认 10）次数，两项独立计数 |
+| `FREE_DAILY_SUMMARY_LIMIT` / `FREE_DAILY_LEARNING_LIMIT` / `FREE_DAILY_DOWNLOAD_LIMIT` | 免费每日总结（默认 3）/ 视频学习分析（默认 3）/ 下载（默认 10）次数，三项独立计数 |
 | `PUBLIC_BASE_URL` | Stripe 回跳域名 |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_ID_CNY9` | 真实支付必填 |
 

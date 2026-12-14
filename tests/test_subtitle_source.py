@@ -102,3 +102,39 @@ def test_get_subtitle_segments_reports_separate_failures(monkeypatch):
         module.get_subtitle_segments(URL, None, None)
     assert "未找到创作者上传字幕" in str(exc.value.detail)
     assert "公开 AI 字幕读取失败" in str(exc.value.detail)
+
+
+def test_non_chinese_subtitle_is_annotated(monkeypatch):
+    english = [SubtitleSegment(start=0.0, end=1.0, text="Hello world, this is a test.")]
+
+    monkeypatch.setattr(module, "fetch_creator_subtitles", lambda url, cookie_content=None: english)
+
+    segments, source, notice = module.get_subtitle_segments(URL, None, None)
+
+    assert segments == english
+    assert source == "bilibili_direct"
+    assert notice is not None and "非中文" in notice
+
+
+def test_chinese_subtitle_has_no_language_annotation(monkeypatch):
+    chinese = [SubtitleSegment(start=0.0, end=1.0, text="你好，这是中文测试。")]
+
+    monkeypatch.setattr(module, "fetch_creator_subtitles", lambda url, cookie_content=None: chinese)
+
+    segments, source, notice = module.get_subtitle_segments(URL, None, None)
+
+    assert segments == chinese
+    assert notice is None
+    assert module._content_is_chinese(chinese) is True
+
+
+def test_content_language_detection():
+    assert module._content_is_chinese([
+        SubtitleSegment(0, 1, "你好世界"),
+        SubtitleSegment(1, 2, "这是一个中文句子"),
+    ]) is True
+    assert module._content_is_chinese([
+        SubtitleSegment(0, 1, "Hello world"),
+        SubtitleSegment(1, 2, "This is English"),
+    ]) is False
+    assert module._content_is_chinese([]) is False

@@ -43,6 +43,7 @@ class MembershipConfig:
     stripe_webhook_secret: str = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
     stripe_price_id_cny9: str = os.getenv("STRIPE_PRICE_ID_CNY9", "").strip()
     free_daily_summary_limit: int = _env_int("FREE_DAILY_SUMMARY_LIMIT", 3, 1)
+    free_daily_learning_limit: int = _env_int("FREE_DAILY_LEARNING_LIMIT", 3, 1)
     free_daily_download_limit: int = _env_int("FREE_DAILY_DOWNLOAD_LIMIT", 10, 1)
     public_base_url: str = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
 

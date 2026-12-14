@@ -42,7 +42,7 @@ def list_subtitle_tasks() -> list[LocalSubtitleTaskView]:
 @router.post(
     "/analyze",
     response_model=LearningAnalysisResponse,
-    dependencies=[Depends(membership_deps.require_member), Depends(core_security.rate_limit_heavy), Depends(membership_deps.check_summary_quota)],
+    dependencies=[Depends(membership_deps.require_member), Depends(core_security.rate_limit_heavy), Depends(membership_deps.check_learning_quota)],
 )
 def analyze_video(payload: LearningAnalyzeRequest) -> LearningAnalysisResponse:
     return analyze(

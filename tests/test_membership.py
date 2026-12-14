@@ -128,6 +128,16 @@ def test_daily_summary_quota_blocks_after_limit():
     assert service.remaining_summary_quota(key, 3) == 0
 
 
+def test_learning_quota_is_separate_from_summary():
+    key = f"test:{time.time_ns()}"
+    # 总结额度用满后，视频学习仍拥有独立的 3 次额度
+    assert [service.consume_summary_quota(key, 3)[0] for _ in range(4)] == [True, True, True, False]
+    assert service.remaining_summary_quota(key, 3) == 0
+    assert [service.consume_learning_quota(key, 3)[0] for _ in range(3)] == [True, True, True]
+    assert service.consume_learning_quota(key, 3)[0] is False
+    assert service.remaining_learning_quota(key, 3) == 0
+
+
 def test_daily_download_quota_blocks_after_limit(free_client, monkeypatch):
     monkeypatch.setattr("app.routes.security._resolve_ips", lambda host: ["93.184.216.34"])
     monkeypatch.setattr("app.routes.task_service.create", lambda *args, **kwargs: "task-id")

@@ -21,7 +21,12 @@ _DM_VIEW_API = "https://api.bilibili.com/x/v2/dm/view"
 _BV_RE = re.compile(r"BV[0-9A-Za-z]{10}")
 _AV_RE = re.compile(r"(?:^|/|\?|=)av(\d+)", re.IGNORECASE)
 _TAG_RE = re.compile(r"<[^>]+>")
-_PREFERRED_LANKS = ("zh-hans", "zh-cn", "zh", "en-us", "en")
+# 字幕语言偏好：中文（简体/繁体）严格优先，英文及其它语言排在后面。
+# 用户要求“字幕 / 转录文本”默认中文，因此非中文仅在无中文轨道时作为兜底。
+_PREFERRED_LANKS = (
+    "zh-hans", "zh-hant", "zh-cn", "zh-tw", "zh-hk", "zh", "yue",
+    "en-us", "en",
+)
 
 
 class BilibiliSubtitleError(Exception):
@@ -126,14 +131,22 @@ def _is_creator_subtitle(item: dict[str, Any]) -> bool:
     return bool(lan) and not lan.startswith("ai-")
 
 
+def _language_sort_key(lan: str) -> tuple[int, int]:
+    """返回 (语言组, 组内偏好)：中文组(0) 严格优先于英文组(1)与其它组(2)。"""
+    lowered = lan.lower()
+    # 中文（简体/繁体/粤语）统一归入 0 组，组内再按偏好细分。
+    if "zh" in lowered or "yue" in lowered:
+        for index, preferred in enumerate(_PREFERRED_LANKS):
+            if lowered == preferred:
+                return 0, index
+        return 0, len(_PREFERRED_LANKS)
+    if lowered.startswith("en"):
+        return 1, 0
+    return 2, 0
+
+
 def _language_rank(item: dict[str, Any]) -> tuple[int, int]:
-    lan = str(item.get("lan") or "").lower()
-    for index, preferred in enumerate(_PREFERRED_LANKS):
-        if lan == preferred:
-            return index, 0
-    if "zh" in lan:
-        return len(_PREFERRED_LANKS), 0
-    return len(_PREFERRED_LANKS) + 1, 0
+    return _language_sort_key(str(item.get("lan") or ""))
 
 
 def _fetch_all_subtitle_items(
@@ -162,12 +175,7 @@ def _ai_language_rank(item: dict[str, Any]) -> tuple[int, int]:
     lan = str(item.get("lan") or "").lower()
     if lan.startswith("ai-"):
         lan = lan[3:]
-    for index, preferred in enumerate(_PREFERRED_LANKS):
-        if lan == preferred:
-            return index, 0
-    if "zh" in lan:
-        return len(_PREFERRED_LANKS), 0
-    return len(_PREFERRED_LANKS) + 1, 0
+    return _language_sort_key(lan)
 
 
 def _fetch_subtitle_body(client: httpx.Client, subtitle_url: str, referer: str) -> list[SubtitleSegment]:
