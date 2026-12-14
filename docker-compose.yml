@@ -4,32 +4,38 @@ services:
     image: whalesave:latest
     container_name: whalesave
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
-      # 对外只暴露 nginx（托管前端 + 反代 /api），后端 8000 仅在容器内监听
-      - "${WEB_PORT:-8080}:80"
+      # HTTP-only：只暴露 nginx；后端 8000 仅在容器内监听，切勿对外映射
+      - "${WEB_PORT:-80}:80"
     environment:
       APP_NAME: "${APP_NAME:-鲸存 WhaleSave}"
       ACCESS_PASSWORD: "${ACCESS_PASSWORD:?请在 .env 中设置 ACCESS_PASSWORD}"
       SECRET_KEY: "${SECRET_KEY:?请在 .env 中设置 SECRET_KEY}"
-      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
-      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      # HTTP 下必须关闭 Secure Cookie，否则浏览器不会回传登录 Cookie
+      COOKIE_SECURE: "false"
+      # nginx.conf 已强制覆盖 X-Forwarded-For，可安全用于限流
+      TRUST_PROXY: "true"
       ALLOW_LOCAL_URLS: "false"
+      SESSION_TTL_DAYS: "${SESSION_TTL_DAYS:-1}"
       MAX_CONCURRENT_TASKS: "${MAX_CONCURRENT_TASKS:-2}"
       MAX_BATCH_URLS: "${MAX_BATCH_URLS:-20}"
       PLAYLIST_LIMIT_MAX: "${PLAYLIST_LIMIT_MAX:-50}"
       MAX_FILE_SIZE_MB: "${MAX_FILE_SIZE_MB:-2048}"
       TASK_TTL_HOURS: "${TASK_TTL_HOURS:-24}"
-      RATE_LIMIT_PER_MINUTE: "${RATE_LIMIT_PER_MINUTE:-60}"
-      HEAVY_RATE_LIMIT_PER_MINUTE: "${HEAVY_RATE_LIMIT_PER_MINUTE:-20}"
+      RATE_LIMIT_PER_MINUTE: "${RATE_LIMIT_PER_MINUTE:-30}"
+      HEAVY_RATE_LIMIT_PER_MINUTE: "${HEAVY_RATE_LIMIT_PER_MINUTE:-5}"
       CLEANUP_INTERVAL_MINUTES: "${CLEANUP_INTERVAL_MINUTES:-60}"
       PROBE_TIMEOUT_SECONDS: "${PROBE_TIMEOUT_SECONDS:-30}"
       DOWNLOAD_TIMEOUT_SECONDS: "${DOWNLOAD_TIMEOUT_SECONDS:-1800}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       AI_BASE_URL: "${AI_BASE_URL:-https://api.openai.com/v1}"
       AI_MODEL: "${AI_MODEL:-gpt-4o-mini}"
+      # 公网 HTTP 仅允许 mock/测试支付；真实 Stripe Webhook 官方要求 HTTPS
       PAYMENT_MODE: "${PAYMENT_MODE:-mock}"
       JWT_SECRET_KEY: "${JWT_SECRET_KEY:-}"
-      JWT_TTL_DAYS: "${JWT_TTL_DAYS:-30}"
+      JWT_TTL_DAYS: "${JWT_TTL_DAYS:-7}"
       DATABASE_PATH: "${DATABASE_PATH:-/app/data/whalesave.db}"
       FREE_DAILY_SUMMARY_LIMIT: "${FREE_DAILY_SUMMARY_LIMIT:-3}"
       FREE_DAILY_LEARNING_LIMIT: "${FREE_DAILY_LEARNING_LIMIT:-3}"
