@@ -70,7 +70,7 @@ function clearCookie() {
       <div class="input-row" v-show="store.mode === 'single'">
         <label class="input-wrap">
           <svg><use href="#i-link"/></svg>
-          <input ref="urlInput" v-model="store.url" type="url" inputmode="url" autocomplete="off" placeholder="粘贴视频链接，支持 YouTube / B站 平台" @keyup.enter="probe" />
+          <input ref="urlInput" v-model="store.url" type="url" inputmode="url" autocomplete="off" placeholder="粘贴视频链接，支持 B站 / YouTube / 抖音 平台" @keyup.enter="probe" />
           <button v-if="store.url" class="input-clear" type="button" aria-label="清除链接" title="清除链接" @click.stop="clearUrl"><svg><use href="#i-close"/></svg></button>
         </label>
         <button class="btn btn--primary btn--large" type="button" @click="probe"><svg><use href="#i-download"/></svg> 解析视频</button>
