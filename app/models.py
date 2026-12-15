@@ -24,13 +24,15 @@ class PublicConfig(BaseModel):
     max_file_size_mb: int
     playlist_limit_max: int
     ai_enabled: bool
-    vip_demo_enabled: bool = True
-    vip_demo_code: str = ""
     compliance_notice: str = ""
+
+
+_COOKIE_MAX_LENGTH = 262144
 
 
 class ProbeRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
+    cookie_content: str | None = Field(default=None, max_length=_COOKIE_MAX_LENGTH)
 
 
 class FormatOption(BaseModel):
@@ -65,6 +67,7 @@ class DownloadRequest(BaseModel):
     with_subtitles: bool = False
     auto_subtitles: bool = False
     subtitle_langs: list[str] = Field(default_factory=list)
+    cookie_content: str | None = Field(default=None, max_length=_COOKIE_MAX_LENGTH)
 
 
 class TaskItem(BaseModel):

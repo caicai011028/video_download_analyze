@@ -4,7 +4,11 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from fastapi import HTTPException
+
 from app.config import Settings
+from app.features.structured_summary.bilibili_subtitles import SubtitleSegment
+from app.models import SubtitleTrack
 from app.services import ai_service as service
 
 
@@ -114,6 +118,71 @@ def test_fetch_subtitles_returns_tracks_and_cleans_temp(monkeypatch, tmp_path: P
     assert list((tmp_path / "tmp").glob("subs_*")) == []
 
 
+def test_fetch_subtitles_falls_back_to_bilibili_ai(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(service, "settings", _settings(tmp_path))
+    monkeypatch.setattr(
+        service.subprocess,
+        "run",
+        lambda command, **kwargs: subprocess.CompletedProcess(command, 1, stdout="", stderr="no subs"),
+    )
+    url = "https://www.bilibili.com/video/BV1xx411c7mD"
+    called: list[str] = []
+
+    def fake_track(target: str):
+        called.append(target)
+        return "ai-zh", [
+            SubtitleSegment(0.0, 1.0, "第一句"),
+            SubtitleSegment(1.0, 2.0, "第二句"),
+        ]
+
+    monkeypatch.setattr(service, "fetch_anonymous_ai_subtitle_track", fake_track)
+
+    tracks = service.fetch_subtitles(url, ["zh"], True, 10)
+
+    assert called == [url]
+    assert len(tracks) == 1
+    assert tracks[0].language == "ai-zh"
+    assert tracks[0].auto_generated is True
+    assert tracks[0].lines == ["第一句", "第二句"]
+
+
+def test_fetch_subtitles_ignores_bilibili_fallback_for_other_sites(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(service, "settings", _settings(tmp_path))
+    monkeypatch.setattr(
+        service.subprocess,
+        "run",
+        lambda command, **kwargs: subprocess.CompletedProcess(command, 1, stdout="", stderr="no subs"),
+    )
+
+    def fail(target: str):
+        raise HTTPException(status_code=400, detail="首期仅支持 B 站视频链接")
+
+    monkeypatch.setattr(service, "fetch_anonymous_ai_subtitle_track", fail)
+
+    assert service.fetch_subtitles("https://example.com/v", ["zh"], True) == []
+
+
+def test_resolve_source_prefers_bilibili_ai_over_description(monkeypatch):
+    monkeypatch.setattr(service, "settings", _settings())
+    monkeypatch.setattr(service.security, "_resolve_ips", lambda host: ["93.184.216.34"])
+    monkeypatch.setattr(
+        service,
+        "fetch_subtitles",
+        lambda *args, **kwargs: [
+            SubtitleTrack(language="ai-zh", auto_generated=True, lines=["AI 正文一句", "AI 正文二句"])
+        ],
+    )
+
+    def fail_probe(url: str):
+        raise AssertionError("拿到 AI 字幕后不应再读取视频简介")
+
+    monkeypatch.setattr(service.ytdlp_service, "probe", fail_probe)
+
+    result = service.resolve_source("https://www.bilibili.com/video/BV1xx411c7mD", None, None)
+
+    assert result == "AI 正文一句\nAI 正文二句"
+
+
 def test_summary_endpoint_uses_local_fallback(authed_client):
     response = authed_client.post(
         "/api/summary",
@@ -123,18 +192,18 @@ def test_summary_endpoint_uses_local_fallback(authed_client):
     assert response.json()["source"] == "local"
 
 
-def test_translate_endpoint_uses_local_fallback(authed_client):
-    response = authed_client.post(
+def test_translate_endpoint_uses_local_fallback(vip_client):
+    response = vip_client.post(
         "/api/translate", json={"text": "你好世界", "target_lang": "en"}
     )
     assert response.status_code == 200
     assert response.json()["translated"] == "你好世界"
 
 
-def test_subtitles_endpoint_returns_notice_when_empty(authed_client, monkeypatch):
+def test_subtitles_endpoint_returns_notice_when_empty(vip_client, monkeypatch):
     monkeypatch.setattr("app.routes.security._resolve_ips", lambda host: ["93.184.216.34"])
     monkeypatch.setattr("app.routes.ai_service.fetch_subtitles", lambda *args, **kwargs: [])
-    response = authed_client.post("/api/subtitles", json={"url": "https://example.com/v"})
+    response = vip_client.post("/api/subtitles", json={"url": "https://example.com/v"})
     assert response.status_code == 200
     assert response.json()["tracks"] == []
     assert response.json()["notice"]

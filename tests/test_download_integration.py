@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings
+from app.models import ProbeResult
 from app.services import ytdlp_service
 
 
@@ -84,3 +85,41 @@ def test_download_api_round_trip(local_media, monkeypatch, authed_client):
     response = authed_client.get(f"/api/files/{task_id}")
     assert response.status_code == 200
     assert b"ftypmp42" in response.content
+
+
+def test_probe_api_does_not_echo_cookie(authed_client, monkeypatch):
+    monkeypatch.setattr("app.routes.security._resolve_ips", lambda host: ["93.184.216.34"])
+    captured = {}
+
+    def fake_probe(url, **kwargs):
+        captured.update(kwargs)
+        return ProbeResult(id="v1", title="示例视频")
+
+    monkeypatch.setattr("app.routes.ytdlp_service.probe", fake_probe)
+    secret = "msToken=super-secret-cookie"
+    response = authed_client.post(
+        "/api/probe",
+        json={"url": "https://example.com/watch?v=v1", "cookie_content": secret},
+    )
+    assert response.status_code == 200
+    assert secret not in response.text
+    assert captured["cookie_content"] == secret
+
+
+def test_download_api_does_not_echo_cookie(authed_client, monkeypatch):
+    monkeypatch.setattr("app.routes.security._resolve_ips", lambda host: ["93.184.216.34"])
+    captured = {}
+
+    def fake_create(urls, **kwargs):
+        captured.update(kwargs)
+        return "task-with-cookie"
+
+    monkeypatch.setattr("app.routes.task_service.create", fake_create)
+    secret = "msToken=another-secret-cookie"
+    response = authed_client.post(
+        "/api/download",
+        json={"urls": ["https://example.com/v/1"], "cookie_content": secret},
+    )
+    assert response.status_code == 200
+    assert secret not in response.text
+    assert captured["cookie_content"] == secret

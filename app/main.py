@@ -8,10 +8,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import settings
+from .features.membership import install as install_membership
+from .features.membership.service import MembershipError
+from .features.structured_summary import install as install_structured_summary
 from .routes import router as api_router
 from .services.task_service import task_service
 
@@ -49,6 +52,15 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
 
+if settings.cors_allow_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_allow_origins),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -67,6 +79,11 @@ async def http_error_handler(_request: Request, exc: StarletteHTTPException) -> 
     )
 
 
+@app.exception_handler(MembershipError)
+async def membership_error_handler(_request: Request, exc: MembershipError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": exc.detail})
+
+
 @app.exception_handler(Exception)
 async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResponse:
     logger.error("未处理异常: %s", type(exc).__name__)
@@ -79,7 +96,8 @@ def healthz() -> dict[str, str]:
 
 
 app.include_router(api_router)
+install_structured_summary(app)
+install_membership(app)
 
-static_dir = settings.base_dir / "static"
-static_dir.mkdir(parents=True, exist_ok=True)
-app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")
+# 前端页面由独立的 Web 服务器（本地 Vite / 生产 nginx）托管。
+# 本服务仅提供 API：8000 端口不再挂载静态页面，访问根路径返回 404。

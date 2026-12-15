@@ -5,9 +5,14 @@ __pycache__/
 .pytest_cache/
 .playwright-cli/
 .env
+data/
 downloads/*
 tmp/*
 !downloads/.gitkeep
 !tmp/.gitkeep
 .DS_Store
 *.log
+cookies.txt
+*.cookies.txt
+frontend/node_modules/
+frontend/dist/

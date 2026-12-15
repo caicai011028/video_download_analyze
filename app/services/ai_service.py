@@ -14,6 +14,10 @@ from fastapi import HTTPException
 
 from .. import security
 from ..config import settings
+from ..features.structured_summary.bilibili_subtitles import (
+    BilibiliSubtitleError,
+    fetch_anonymous_ai_subtitle_track,
+)
 from ..models import SubtitleTrack, SummaryResult, TranslateResult
 from . import ytdlp_service
 from .task_service import task_service
@@ -46,6 +50,18 @@ def parse_subtitle_file(path: Path, max_lines: int = 80) -> list[str]:
     return _clean_lines(path.read_text(encoding="utf-8", errors="replace"))[:max_lines]
 
 
+def _bilibili_ai_tracks(url: str, max_lines: int) -> list[SubtitleTrack]:
+    """yt-dlp 无字幕时对 B 站链接回退到公开 AI 字幕。"""
+    try:
+        language, segments = fetch_anonymous_ai_subtitle_track(url)
+    except (BilibiliSubtitleError, HTTPException, httpx.HTTPError, OSError, ValueError):
+        return []
+    lines = [segment.text for segment in segments[:max_lines]]
+    if not lines:
+        return []
+    return [SubtitleTrack(language=language, auto_generated=True, lines=lines)]
+
+
 def fetch_subtitles(url: str, langs: list[str], auto: bool, max_lines: int = 80) -> list[SubtitleTrack]:
     workdir = settings.tmp_dir / f"subs_{uuid.uuid4().hex}"
     workdir.mkdir(parents=True, exist_ok=True)
@@ -70,7 +86,7 @@ def fetch_subtitles(url: str, langs: list[str], auto: bool, max_lines: int = 80)
             check=False,
         )
         if completed.returncode != 0:
-            return []
+            return _bilibili_ai_tracks(url, max_lines)
 
         tracks: dict[str, SubtitleTrack] = {}
         files = sorted([*workdir.glob("*.vtt"), *workdir.glob("*.srt")])
@@ -89,7 +105,8 @@ def fetch_subtitles(url: str, langs: list[str], auto: bool, max_lines: int = 80)
                 tracks[language] = SubtitleTrack(
                     language=language, auto_generated=auto_generated, lines=lines
                 )
-        return sorted(tracks.values(), key=lambda item: item.language)
+        result = sorted(tracks.values(), key=lambda item: item.language)
+        return result or _bilibili_ai_tracks(url, max_lines)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 

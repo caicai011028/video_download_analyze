@@ -13,6 +13,7 @@ from ..config import settings
 
 _TASK_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _UNSAFE_NAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_INTERNAL_FILE_NAMES = {"metadata.json", "metadata.json.tmp"}
 
 
 def validate_task_id(task_id: str) -> str:
@@ -38,7 +39,10 @@ def list_files(task_id: str) -> list[Path]:
     folder = task_dir(task_id)
     if not folder.is_dir():
         return []
-    return sorted((item for item in folder.rglob("*") if item.is_file()), key=lambda item: item.name)
+    return sorted(
+        (item for item in folder.rglob("*") if item.is_file() and item.name not in _INTERNAL_FILE_NAMES),
+        key=lambda item: item.name,
+    )
 
 
 def build_archive(task_id: str) -> Path:

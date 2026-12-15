@@ -107,6 +107,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .mode-switch__btn.is-active { background: #fff; color: var(--primary); box-shadow: var(--shadow-sm); }
 .mini-tag { font-size: 10px; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-deep)); padding: 1px 5px; border-radius: 5px; margin-left: 4px; }
 .input-row { display: flex; gap: 10px; }
+.cookie-entry { display: flex; justify-content: flex-end; margin-top: 6px; }
 .input-wrap { flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #fff; border: 1.5px solid #dbe3ef; border-radius: 14px; transition: border .2s, box-shadow .2s; }
 .input-wrap:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37,99,235,.09); }
 .input-wrap svg { color: #94a3b8; flex: none; }
@@ -116,6 +117,22 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .batch-row .btn { margin-top: 10px; }
 .compliance { display: flex; align-items: center; gap: 6px; margin: 12px 2px 0; color: #94a3b8; font-size: 12px; }
 .compliance svg { width: 14px; height: 14px; }
+
+.cookie-box { margin-top: 14px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: rgba(248,250,252,.8); }
+.cookie-box__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cookie-box__head span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.cookie-box__head svg { width: 15px; height: 15px; color: var(--primary); }
+.cookie-guide-btn { border: 0; background: transparent; color: var(--primary); font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 0; }
+.cookie-guide-btn:hover { color: var(--primary-deep); }
+.cookie-box__hint { margin: 6px 0 8px; color: var(--muted); font-size: 12px; }
+.cookie-box textarea { width: 100%; border: 1.5px solid #dbe3ef; border-radius: 12px; padding: 10px 12px; outline: 0; background: #fff; color: var(--ink); font-size: 12px; resize: vertical; }
+.cookie-box textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37,99,235,.09); }
+.cookie-box__foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.cookie-status { color: #94a3b8; font-size: 11px; }
+.cookie-status.is-ready { color: var(--green); font-weight: 700; }
+.guide-steps { margin: 8px 0 14px; padding-left: 20px; text-align: left; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.guide-steps li + li { margin-top: 5px; }
+.guide-note { color: #94a3b8; font-size: 12px; }
 
 .stats-pill {
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px;
@@ -191,6 +208,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .task-item__status { color: var(--muted); font-size: 12px; }
 .task-item__status.is-done { color: var(--green); }
 .task-item__status.is-failed { color: #dc2626; }
+.task-item__reason { margin: 4px 0 6px; color: #dc2626; font-size: 11px; }
 .task-item__file { color: var(--primary); font-size: 12px; font-weight: 700; }
 .progress { height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
 .progress__bar { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--sky), var(--primary)); transition: width .3s ease; }
@@ -205,7 +223,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .price { font-size: 42px; font-weight: 800; letter-spacing: -.04em; }
 .price span { font-size: 20px; vertical-align: super; }
 .price small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
-.price-card__anchor { margin: 2px 0 18px; color: #94a3b8; font-size: 12px; text-decoration: line-through; }
+.price-card__perk { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 18px; padding: 5px 12px; border-radius: 999px; background: #eff6ff; color: #4f46e5; font-size: 12px; font-weight: 600; }
+.price-card__perk::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #2563eb; flex: none; }
 .price-card ul { list-style: none; padding: 0; margin: 0 0 22px; display: grid; gap: 10px; }
 .price-card li { display: flex; align-items: center; gap: 9px; font-size: 13.5px; }
 .price-card li svg { width: 16px; height: 16px; color: var(--green); flex: none; }

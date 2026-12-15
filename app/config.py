@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -55,12 +56,43 @@ def _env_int(name: str, default: int, minimum: int = 0) -> int:
     return max(minimum, value)
 
 
+def _env_path(name: str, default: Path) -> Path:
+    raw = os.getenv(name, "").strip()
+    return Path(raw) if raw else default
+
+
+def _detect_ffmpeg_location() -> str:
+    """按显式配置、系统 PATH、项目自带 ffmpeg 的顺序探测可执行文件。"""
+    configured = os.getenv("FFMPEG_LOCATION", "").strip()
+    if configured:
+        path = Path(configured).expanduser()
+        if path.is_dir():
+            for name in ("ffmpeg.exe", "ffmpeg"):
+                candidate = path / name
+                if candidate.is_file():
+                    return str(candidate)
+            return ""
+        return str(path)
+
+    system = shutil.which("ffmpeg")
+    if system:
+        return system
+
+    try:
+        import imageio_ffmpeg
+
+        bundled = imageio_ffmpeg.get_ffmpeg_exe()
+        return bundled if bundled and Path(bundled).is_file() else ""
+    except (ImportError, OSError, RuntimeError):
+        return ""
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = os.getenv("APP_NAME", "鲸存 WhaleSave")
     base_dir: Path = BASE_DIR
-    download_dir: Path = Path(os.getenv("DOWNLOAD_DIR", str(BASE_DIR / "downloads")))
-    tmp_dir: Path = Path(os.getenv("TMP_DIR", str(BASE_DIR / "tmp")))
+    download_dir: Path = _env_path("DOWNLOAD_DIR", BASE_DIR / "downloads")
+    tmp_dir: Path = _env_path("TMP_DIR", BASE_DIR / "tmp")
 
     access_password: str = os.getenv("ACCESS_PASSWORD", "").strip()
     secret_key: str = os.getenv("SECRET_KEY", "dev-only-secret-change-me")
@@ -77,7 +109,8 @@ class Settings:
     playlist_limit_max: int = _env_int("PLAYLIST_LIMIT_MAX", 50, 1)
     max_file_size_mb: int = _env_int("MAX_FILE_SIZE_MB", 2048, 1)
     task_ttl_hours: int = _env_int("TASK_TTL_HOURS", 24, 1)
-    ffmpeg_location: str = os.getenv("FFMPEG_LOCATION", "").strip()
+    ffmpeg_location: str = _detect_ffmpeg_location()
+    yt_dlp_cookies_file: str = os.getenv("YTDLP_COOKIES_FILE", "").strip()
     probe_timeout_seconds: int = _env_int("PROBE_TIMEOUT_SECONDS", 30, 5)
     download_timeout_seconds: int = _env_int("DOWNLOAD_TIMEOUT_SECONDS", 1800, 60)
 
@@ -90,6 +123,9 @@ class Settings:
         "仅下载你有权保存的内容 · 不破解付费墙与版权保护机制",
     ).strip()
 
+    cors_allow_origins: tuple[str, ...] = tuple(
+        origin.strip() for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",") if origin.strip()
+    )
     host: str = os.getenv("HOST", "0.0.0.0")
     port: int = _env_int("PORT", 8000, 1)
 

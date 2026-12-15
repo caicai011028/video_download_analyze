@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import sys
+import types
 
 from app import config
 
@@ -47,3 +49,30 @@ def test_load_dotenv_without_file(monkeypatch, tmp_path):
     config._load_dotenv()
 
     assert "DOTENV_MISSING_KEY" not in os.environ
+
+
+def test_detect_ffmpeg_location_prefers_explicit_file(monkeypatch, tmp_path):
+    executable = tmp_path / "ffmpeg.exe"
+    executable.write_bytes(b"")
+    monkeypatch.setenv("FFMPEG_LOCATION", str(executable))
+
+    assert config._detect_ffmpeg_location() == str(executable)
+
+
+def test_detect_ffmpeg_location_resolves_directory(monkeypatch, tmp_path):
+    executable = tmp_path / "ffmpeg.exe"
+    executable.write_bytes(b"")
+    monkeypatch.setenv("FFMPEG_LOCATION", str(tmp_path))
+
+    assert config._detect_ffmpeg_location() == str(executable)
+
+
+def test_detect_ffmpeg_location_falls_back_to_bundled(monkeypatch, tmp_path):
+    bundled = tmp_path / "ffmpeg-win64-v7.0.2.exe"
+    bundled.write_bytes(b"")
+    fake_module = types.SimpleNamespace(get_ffmpeg_exe=lambda: str(bundled))
+    monkeypatch.delenv("FFMPEG_LOCATION", raising=False)
+    monkeypatch.setattr(config.shutil, "which", lambda name: None)
+    monkeypatch.setitem(sys.modules, "imageio_ffmpeg", fake_module)
+
+    assert config._detect_ffmpeg_location() == str(bundled)

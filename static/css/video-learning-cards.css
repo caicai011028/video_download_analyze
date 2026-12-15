@@ -1,0 +1,371 @@
+/* 视频学习工具四卡片样式：局部改造 #smart 区块，不影响下载工作台。 */
+/* Tailwind CSS CDN（按项目规范通过 URL 引入；核心样式为自定义，离线可用） */
+@import url('https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css');
+
+:root {
+  --vlc-primary: #2563eb;
+  --vlc-violet: #7c3aed;
+  --vlc-cyan: #0ea5e9;
+  --vlc-gradient: linear-gradient(120deg, #2563eb 0%, #7c3aed 52%, #0ea5e9 100%);
+  --vlc-text: #0f172a;
+  --vlc-muted: #475569;
+  --vlc-faint: #94a3b8;
+  --vlc-border: rgba(148, 163, 184, 0.24);
+}
+
+.vlc-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: start;
+}
+
+.vlc-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  border-color: var(--vlc-border);
+  background: linear-gradient(160deg, #fff 0%, #f8fbff 100%);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.vlc-card::before {
+  content: '';
+  position: absolute;
+  top: -60px; right: -60px;
+  width: 160px; height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.14), transparent 70%);
+  pointer-events: none;
+}
+.vlc-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(37, 99, 235, 0.28);
+  box-shadow: 0 20px 46px rgba(15, 23, 42, 0.1);
+}
+.vlc-card h3 { margin: 0; }
+.vlc-card p { margin: 0 0 4px; color: var(--vlc-muted); font-size: 13px; line-height: 1.6; }
+.vlc-card--summary {
+  border-color: rgba(124, 58, 237, 0.3);
+  box-shadow: 0 0 0 1px rgba(124, 58, 237, 0.08), 0 18px 40px rgba(124, 58, 237, 0.09);
+}
+.vlc-card--summary .tool-card__icon { background: var(--vlc-gradient); color: #fff; }
+.vlc-tag {
+  position: absolute;
+  top: 14px; right: 14px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #fff;
+  background: var(--vlc-gradient);
+}
+
+.vlc-card input[type='text'],
+.vlc-card input[type='search'] {
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--vlc-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--vlc-text);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.vlc-card input:focus {
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+}
+.vlc-out {
+  min-height: 120px;
+  max-height: 380px;
+  overflow: auto;
+  white-space: normal;
+  line-height: 1.7;
+  font-size: 13px;
+}
+
+/* 摘要卡片 */
+.vlc-summary__lead {
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: linear-gradient(120deg, rgba(37, 99, 235, 0.07), rgba(14, 165, 233, 0.04));
+  border: 1px solid rgba(37, 99, 235, 0.12);
+  color: var(--vlc-muted);
+  line-height: 1.7;
+}
+.vlc-summary__title {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--vlc-text);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.vlc-summary__title::before {
+  content: '';
+  width: 5px; height: 13px;
+  border-radius: 999px;
+  background: var(--vlc-gradient);
+}
+.vlc-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--vlc-muted);
+  transition: background 0.15s ease;
+}
+.vlc-point:hover { background: rgba(37, 99, 235, 0.05); }
+.vlc-time {
+  flex: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 2px 7px;
+  background: rgba(124, 58, 237, 0.1);
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.vlc-time:hover { background: rgba(124, 58, 237, 0.2); }
+.vlc-notice {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  color: #b45309;
+  font-size: 12px;
+}
+
+/* 字幕时间轴 */
+.vlc-transcript__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.vlc-transcript__bar input { flex: 1; }
+.vlc-transcript__count { font-size: 11px; color: var(--vlc-faint); white-space: nowrap; }
+.vlc-lines { display: grid; gap: 2px; }
+.vlc-line {
+  display: flex;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--vlc-muted);
+}
+.vlc-line:hover { background: rgba(37, 99, 235, 0.05); }
+.vlc-line.is-hidden { display: none; }
+.vlc-line .vlc-time { background: rgba(37, 99, 235, 0.09); color: var(--vlc-primary); }
+.vlc-line .vlc-time:hover { background: rgba(37, 99, 235, 0.18); }
+
+/* 思维导图：XMind 风格横向逻辑图 */
+.vlc-mindmap {
+  position: relative;
+  min-width: max-content;
+  overflow: visible;
+}
+.vlc-mindmap__links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 0;
+}
+.vlc-tree, .vlc-tree ul { list-style: none; margin: 0; padding: 0; }
+.vlc-tree {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-width: max-content;
+  padding: 10px 4px 14px;
+}
+.vlc-tree ul {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-left: 42px;
+}
+.vlc-node {
+  display: flex;
+  align-items: center;
+  margin: 7px 0;
+}
+.vlc-node__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: none;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--vlc-muted);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--vlc-border);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.vlc-node__label:hover { transform: translateX(2px); box-shadow: 0 6px 14px rgba(15, 23, 42, 0.09); }
+.vlc-node--root > .vlc-node__label {
+  background: var(--vlc-gradient);
+  color: #fff;
+  border-color: transparent;
+  font-weight: 800;
+  padding: 9px 16px;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.28);
+  cursor: pointer;
+}
+.vlc-node--branch > .vlc-node__label {
+  font-weight: 700;
+  color: var(--vlc-text);
+  background: rgba(var(--vlc-node-rgb, 37, 99, 235), 0.10);
+  border: 1px solid rgba(var(--vlc-node-rgb, 37, 99, 235), 0.38);
+  border-left: 4px solid rgb(var(--vlc-node-rgb, 37, 99, 235));
+  cursor: pointer;
+}
+.vlc-node--leaf > .vlc-node__label {
+  background: rgba(var(--vlc-node-rgb, 37, 99, 235), 0.05);
+  border-color: rgba(var(--vlc-node-rgb, 37, 99, 235), 0.22);
+}
+.vlc-node__toggle {
+  width: 16px; height: 16px;
+  flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: rgba(var(--vlc-node-rgb, 37, 99, 235), 0.18);
+  color: rgb(var(--vlc-node-rgb, 37, 99, 235));
+  font-size: 10px;
+  font-weight: 800;
+  transition: transform 0.2s ease;
+}
+.vlc-node--root > .vlc-node__label .vlc-node__toggle { background: rgba(255, 255, 255, 0.26); color: #fff; }
+.vlc-node.is-collapsed > .vlc-node__label .vlc-node__toggle { transform: rotate(-90deg); }
+.vlc-node.is-collapsed > ul { display: none; }
+.vlc-node__text { overflow: visible; text-overflow: clip; white-space: nowrap; max-width: none; }
+
+/* AI 问答卡片 */
+.vlc-chat {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--vlc-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.7);
+}
+.vlc-chat__msgs {
+  height: 180px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+.vlc-chat__empty { margin: auto; color: var(--vlc-faint); font-size: 12px; text-align: center; }
+.vlc-msg { max-width: 92%; display: flex; flex-direction: column; }
+.vlc-msg--user { align-self: flex-end; }
+.vlc-msg--ai { align-self: flex-start; }
+.vlc-msg__bubble {
+  padding: 8px 11px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.vlc-msg--user .vlc-msg__bubble { background: var(--vlc-gradient); color: #fff; border-bottom-right-radius: 3px; }
+.vlc-msg--ai .vlc-msg__bubble { background: #fff; color: var(--vlc-muted); border: 1px solid var(--vlc-border); border-bottom-left-radius: 3px; }
+.vlc-msg.is-streaming .vlc-msg__bubble::after { content: '▍'; margin-left: 2px; animation: vlc-stream-blink 1s step-end infinite; }
+@keyframes vlc-stream-blink { 50% { opacity: 0; } }
+.vlc-msg__meta { font-size: 10px; color: var(--vlc-faint); margin-top: 3px; }
+.vlc-chat__bar { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--vlc-border); background: rgba(255, 255, 255, 0.5); }
+.vlc-chat__bar input { flex: 1; }
+.vlc-chat__bar .btn { flex: none; }
+.vlc-qa-status { min-height: 0; max-height: 90px; color: var(--vlc-faint); font-size: 11px; }
+
+/* 卡片工具条与导出 */
+.vlc-tools,
+.vlc-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.vlc-tool,
+.vlc-preset,
+.vlc-copy-line,
+.vlc-copy-msg {
+  border: 1px solid var(--vlc-border);
+  border-radius: 8px;
+  padding: 4px 9px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--vlc-primary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.vlc-tool:hover,
+.vlc-preset:hover,
+.vlc-copy-line:hover,
+.vlc-copy-msg:hover {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.32);
+}
+.vlc-presets__label {
+  font-size: 11px;
+  color: var(--vlc-faint);
+  white-space: nowrap;
+}
+.vlc-source {
+  margin-bottom: 8px;
+  color: var(--vlc-faint);
+  font-size: 11px;
+}
+.vlc-card .vlc-filter {
+  flex: 0 0 160px;
+  max-width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.vlc-line__text {
+  flex: 1;
+  min-width: 0;
+}
+.vlc-line mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgba(245, 158, 11, 0.32);
+  color: inherit;
+}
+.vlc-copy-line {
+  margin-left: auto;
+  flex: none;
+}
+.vlc-copy-msg {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.vlc-refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+}
+.vlc-refs__title {
+  font-size: 10px;
+  color: var(--vlc-faint);
+}
+
+@media (max-width: 900px) {
+  .vlc-grid { grid-template-columns: 1fr !important; }
+}
