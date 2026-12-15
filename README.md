@@ -175,3 +175,4 @@ docker compose up -d --build
 - [视频学习工具](docs/video-learning-workbench.md)：四个学习卡片、字幕来源与本地任务元数据
 - [Stripe 会员支付说明](docs/stripe-payment.md)：账号配置、Mock 离线测试、真实支付流程与安全设计
 - [用户购买会员功能总结](docs/membership-summary.md)：架构调用链、数据表、幂等安全、门禁矩阵与测试覆盖
+- [技术经验总结](docs/技术经验总结.md)：跨模块工程实践——yt-dlp 封装、412 错误脱敏、Cookie 安全、SSRF、额度桶、支付幂等、降级与部署
