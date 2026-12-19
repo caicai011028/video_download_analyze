@@ -23,7 +23,7 @@ from fastapi import HTTPException
 from ..config import settings
 from ..models import FormatOption, ProbeResult
 from ..security import validate_media_url
-from . import douyin_service
+from . import douyin_service, proxy_pool
 
 ProgressCallback = Callable[[float], None]
 CancelCheck = Callable[[], bool]
@@ -173,10 +173,17 @@ def _ensure_ffmpeg() -> None:
         raise HTTPException(status_code=400, detail=_FFMPEG_ERROR)
 
 
-def _base_command(cookie_path: Path | None = None, *, allow_global: bool = True) -> list[str]:
+def _base_command(
+    cookie_path: Path | None = None,
+    *,
+    allow_global: bool = True,
+    proxy: str = "",
+) -> list[str]:
     command = [sys.executable, "-m", "yt_dlp", "--no-warnings", "--no-update", "--socket-timeout", "20"]
     if settings.ffmpeg_location:
         command.extend(["--ffmpeg-location", settings.ffmpeg_location])
+    if proxy:
+        command.extend(["--proxy", proxy])
     command.extend(cookie_args(cookie_path, allow_global=allow_global))
     return command
 
@@ -294,31 +301,47 @@ def _run_json(
     cookie_path: Path | None = None,
     allow_global_cookie: bool = True,
 ) -> list[dict[str, Any]]:
-    command = _base_command(cookie_path, allow_global=allow_global_cookie) + args + [url]
-    try:
-        completed = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise HTTPException(status_code=504, detail="解析超时，请稍后重试") from exc
-    if completed.returncode != 0:
-        _log_ytdlp_failure(completed.stderr, url)
-        raise HTTPException(status_code=400, detail=_friendly_error(completed.stderr, url))
-    results: list[dict[str, Any]] = []
-    for line in completed.stdout.splitlines():
+    proxy = _bilibili_proxy(url)
+    # 走代理池时最多尝试两次：失败后标记该代理失效并换新 IP 重试一次。
+    max_attempts = 2 if proxy else 1
+    last_error: HTTPException | None = None
+    for attempt in range(max_attempts):
+        command = _base_command(cookie_path, allow_global=allow_global_cookie, proxy=proxy) + args + [url]
         try:
-            results.append(json.loads(line))
-        except json.JSONDecodeError:
+            completed = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            last_error = HTTPException(status_code=504, detail="解析超时，请稍后重试")
+            if attempt + 1 >= max_attempts:
+                raise last_error from exc
+            proxy_pool.mark_bad(proxy)
+            proxy = proxy_pool.get_proxy()
             continue
-    if not results:
-        raise HTTPException(status_code=400, detail="未能解析视频信息")
-    return results
+        if completed.returncode == 0:
+            results: list[dict[str, Any]] = []
+            for line in completed.stdout.splitlines():
+                try:
+                    results.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+            if results:
+                return results
+            last_error = HTTPException(status_code=400, detail="未能解析视频信息")
+        else:
+            _log_ytdlp_failure(completed.stderr, url)
+            last_error = HTTPException(status_code=400, detail=_friendly_error(completed.stderr, url))
+        if attempt + 1 >= max_attempts:
+            break
+        proxy_pool.mark_bad(proxy)
+        proxy = proxy_pool.get_proxy()
+    raise last_error or HTTPException(status_code=400, detail="未能解析视频信息")
 
 
 def _as_int(value: object) -> int | None:
@@ -381,6 +404,18 @@ def _estimate_hls_duration(info: dict[str, Any]) -> int | None:
 def _is_tencent_url(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower().rstrip(".")
     return host == "v.qq.com" or host.endswith(".v.qq.com")
+
+
+def _is_bilibili_url(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower().rstrip(".")
+    return any(host == name or host.endswith(f".{name}") for name in ("bilibili.com", "b23.tv"))
+
+
+def _bilibili_proxy(url: str) -> str:
+    """B 站链接且已配置代理池时返回一个代理，否则返回空串（直连）。"""
+    if proxy_pool.is_enabled() and _is_bilibili_url(url):
+        return proxy_pool.get_proxy()
+    return ""
 
 
 def _clear_partial_files(target_dir: Path) -> None:
@@ -683,6 +718,7 @@ def download_one(
 
     output_template = str(target_dir / "%(autonumber)s_%(title)s.%(ext)s")
     is_tencent = _is_tencent_url(target_url) and not is_direct_download
+    use_proxy_pool = proxy_pool.is_enabled() and _is_bilibili_url(target_url) and not is_direct_download
     with temporary_cookie_file(normalized_cookie) as cookie_path:
         attempts: list[tuple[str, str]] = [(target_url, download_format)]
         if is_tencent:
@@ -691,11 +727,15 @@ def download_one(
             lines = _tencent_line_candidates(target_url, format_id, cookie_path, use_global_cookie)
             attempts = [(str(line["url"]), "best") for line in lines[:_TENCENT_MAX_LINES]]
             attempts.append((target_url, download_format))
+        # B 站走代理池时追加一次换 IP 重试；代理失效会即时换新。
+        if use_proxy_pool:
+            attempts = attempts + [attempts[0]]
         fragments = _TENCENT_CONCURRENT_FRAGMENTS if is_tencent else _CONCURRENT_FRAGMENTS
+        proxy = proxy_pool.get_proxy() if use_proxy_pool else ""
 
         for index, (attempt_url, attempt_format) in enumerate(attempts):
             _clear_partial_files(target_dir)
-            command = _base_command(cookie_path, allow_global=use_global_cookie) + [
+            command = _base_command(cookie_path, allow_global=use_global_cookie, proxy=proxy) + [
                 "--no-playlist",
                 "--newline",
                 "--max-filesize",
@@ -718,10 +758,16 @@ def download_one(
                 return _run_download(command, target_dir, attempt_url, on_progress, should_cancel)
             except DownloadCanceled:
                 raise
-            except DownloadError as exc:
-                if not is_tencent or index >= len(attempts) - 1:
+            except DownloadError:
+                can_retry = index < len(attempts) - 1 and (is_tencent or use_proxy_pool)
+                if not can_retry:
                     raise
-                logger.info("腾讯视频下载失败，切换线路重试")
+                if use_proxy_pool:
+                    proxy_pool.mark_bad(proxy)
+                    proxy = proxy_pool.get_proxy()
+                    logger.info("B 站下载失败，已更换代理重试")
+                else:
+                    logger.info("腾讯视频下载失败，切换线路重试")
                 if on_progress:
                     on_progress(0)
         raise DownloadError("下载失败")

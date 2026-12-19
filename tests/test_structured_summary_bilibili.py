@@ -240,3 +240,49 @@ def test_ai_creator_track_sorting_prefers_chinese():
     ]
     ai_sorted = sorted(ai_tracks, key=client_module._ai_language_rank)
     assert ai_sorted[0]["lan"] == "ai-zh-Hans"
+
+
+def test_subtitles_inject_proxy_when_pool_enabled(monkeypatch):
+    """代理池启用时，字幕读取的 Client 必须收到代理。"""
+    monkeypatch.setattr(client_module, "validate_bilibili_url", lambda url: url)
+    monkeypatch.setattr(client_module, "validate_subtitle_url", lambda url: url)
+    monkeypatch.setattr(client_module.proxy_pool, "is_enabled", lambda: True)
+    monkeypatch.setattr(client_module.proxy_pool, "get_proxy", lambda: "http://proxy.local:8080")
+    seen = {}
+
+    class ProxyClient(FakeClient):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            seen["proxy"] = kwargs.get("proxy")
+
+    monkeypatch.setattr(client_module.httpx, "Client", ProxyClient)
+    fetch_creator_subtitles(URL)
+    assert seen["proxy"] == "http://proxy.local:8080"
+
+
+def test_subtitles_retry_with_new_proxy_on_failure(monkeypatch):
+    """代理失效后应换新代理重试一次。"""
+    monkeypatch.setattr(client_module, "validate_bilibili_url", lambda url: url)
+    monkeypatch.setattr(client_module.proxy_pool, "is_enabled", lambda: True)
+    proxies = iter(["http://bad.local:8080", "http://good.local:8080"])
+    monkeypatch.setattr(client_module.proxy_pool, "get_proxy", lambda: next(proxies))
+    marked = []
+    monkeypatch.setattr(client_module.proxy_pool, "mark_bad", lambda p: marked.append(p))
+    seen = []
+
+    class FlakyClient(FakeClient):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            seen.append(kwargs.get("proxy"))
+            self._fail = kwargs.get("proxy") == "http://bad.local:8080"
+
+        def get(self, url, params=None, **kwargs):
+            if self._fail:
+                raise client_module.httpx.ConnectError("blocked")
+            return super().get(url, params, **kwargs)
+
+    monkeypatch.setattr(client_module.httpx, "Client", FlakyClient)
+    segments = fetch_creator_subtitles(URL)
+    assert [s.text for s in segments] == ["你好", "世界"]
+    assert seen == ["http://bad.local:8080", "http://good.local:8080"]
+    assert marked == ["http://bad.local:8080"]

@@ -56,3 +56,63 @@ def test_cover_rejects_non_image(authed_client: TestClient, monkeypatch):
 def test_cover_requires_login(client: TestClient):
     response = client.get("/api/cover", params={"url": "https://example.com/a.jpg"})
     assert response.status_code == 401
+
+
+def test_cover_injects_proxy_for_bilibili(authed_client: TestClient, monkeypatch):
+    seen: dict = {}
+    _fake_upstream(monkeypatch, b"\x89PNG", "image/png", seen)
+    monkeypatch.setattr("app.routes.proxy_pool.is_enabled", lambda: True)
+    monkeypatch.setattr("app.routes.proxy_pool.get_proxy", lambda: "http://proxy.local:8080")
+
+    class ProxyClient:
+        def __init__(self, *args, **kwargs):
+            seen["proxy"] = kwargs.get("proxy")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, headers=None):
+            return httpx.Response(
+                200, content=b"\x89PNG", headers={"content-type": "image/png"},
+                request=httpx.Request("GET", url),
+            )
+
+    monkeypatch.setattr("app.routes.httpx.Client", ProxyClient)
+    response = authed_client.get(
+        "/api/cover", params={"url": "https://i0.hdslb.com/bfs/archive/demo.jpg"}
+    )
+    assert response.status_code == 200
+    assert seen["proxy"] == "http://proxy.local:8080"
+
+
+def test_cover_no_proxy_for_non_bilibili(authed_client: TestClient, monkeypatch):
+    seen: dict = {}
+    _fake_upstream(monkeypatch, b"\x89PNG", "image/png", seen)
+    monkeypatch.setattr("app.routes.proxy_pool.is_enabled", lambda: True)
+    monkeypatch.setattr("app.routes.proxy_pool.get_proxy", lambda: "http://proxy.local:8080")
+
+    class ProxyClient:
+        def __init__(self, *args, **kwargs):
+            seen["proxy"] = kwargs.get("proxy")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, headers=None):
+            return httpx.Response(
+                200, content=b"\x89PNG", headers={"content-type": "image/png"},
+                request=httpx.Request("GET", url),
+            )
+
+    monkeypatch.setattr("app.routes.httpx.Client", ProxyClient)
+    response = authed_client.get(
+        "/api/cover", params={"url": "https://example.com/a.jpg"}
+    )
+    assert response.status_code == 200
+    assert seen["proxy"] is None

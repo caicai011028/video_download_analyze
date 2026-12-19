@@ -114,6 +114,15 @@ class Settings:
     probe_timeout_seconds: int = _env_int("PROBE_TIMEOUT_SECONDS", 30, 5)
     download_timeout_seconds: int = _env_int("DOWNLOAD_TIMEOUT_SECONDS", 1800, 60)
 
+    # 代理池：动态获取出口 IP，仅用于 B 站链路；留空或未启用时直连。
+    proxy_pool_enabled: bool = _env_bool("PROXY_POOL_ENABLED", False)
+    proxy_pool_api_url: str = os.getenv("PROXY_POOL_API_URL", "").strip()
+    proxy_pool_api_key: str = os.getenv("PROXY_POOL_API_KEY", "").strip()
+    # 坏代理剔除接口的基础地址，如 http://127.0.0.1:5010/delete；留空则不剔除。
+    proxy_pool_delete_url: str = os.getenv("PROXY_POOL_DELETE_URL", "").strip()
+    proxy_pool_ttl_seconds: int = _env_int("PROXY_POOL_TTL_SECONDS", 60, 1)
+    proxy_pool_timeout_seconds: int = _env_int("PROXY_POOL_TIMEOUT_SECONDS", 10, 1)
+
     ai_api_key: str = os.getenv("OPENAI_API_KEY", "").strip()
     ai_base_url: str = os.getenv("AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
     ai_model: str = os.getenv("AI_MODEL", "gpt-4o-mini").strip()

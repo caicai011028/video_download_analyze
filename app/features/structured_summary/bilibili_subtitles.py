@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 
+from ...services import proxy_pool
 from ...services.ytdlp_service import validate_cookie_content
 from .config import config
 from .security import validate_bilibili_url, validate_subtitle_url
@@ -73,6 +74,53 @@ def _cookie_header(content: str | None) -> dict[str, str]:
         if len(fields) >= 7 and fields[5]:
             pairs.append(f"{fields[5]}={fields[6]}")
     return {"Cookie": "; ".join(pairs)} if pairs else {}
+
+
+def _new_client(headers: dict[str, str], proxy: str) -> httpx.Client:
+    """构造 httpx 客户端；仅在代理池启用时注入代理。"""
+    kwargs: dict[str, Any] = {
+        "headers": headers,
+        "follow_redirects": True,
+        "timeout": config.api_timeout_seconds,
+    }
+    if proxy:
+        kwargs["proxy"] = proxy
+    return httpx.Client(**kwargs)
+
+
+def _run_subtitle_request(operation, *, headers: dict[str, str], client: httpx.Client | None = None):
+    """执行字幕读取；走代理池时若失败则换新代理重试一次。
+
+    operation(client) 成功返回结果，失败抛 BilibiliSubtitleError/httpx.HTTPError。
+    - 调用方自带 client：单次执行，不接管其生命周期，行为与改造前一致。
+    - 代理池未启用：单次直连执行，行为与改造前一致。
+    - 代理池启用：失败后标记代理失效并换新 IP 重试一次。
+    """
+    if client is not None:
+        return operation(client)
+
+    if not proxy_pool.is_enabled():
+        active = _new_client(headers, "")
+        try:
+            return operation(active)
+        finally:
+            active.close()
+
+    proxy = proxy_pool.get_proxy()
+    try:
+        active = _new_client(headers, proxy)
+        try:
+            return operation(active)
+        finally:
+            active.close()
+    except (BilibiliSubtitleError, httpx.HTTPError):
+        proxy_pool.mark_bad(proxy)
+        new_proxy = proxy_pool.get_proxy()
+        active = _new_client(headers, new_proxy)
+        try:
+            return operation(active)
+        finally:
+            active.close()
 
 
 def _canonical_url(url: str, client: httpx.Client) -> str:
@@ -225,13 +273,8 @@ def fetch_creator_subtitles(
 ) -> list[SubtitleSegment]:
     """读取创作者上传字幕；可携带用户 Cookie，调用方负责在失败时回退。"""
     normalized = validate_bilibili_url(url)
-    owns_client = client is None
-    active = client or httpx.Client(
-        headers=_cookie_header(cookie_content),
-        follow_redirects=True,
-        timeout=config.api_timeout_seconds,
-    )
-    try:
+
+    def operation(active: httpx.Client) -> list[SubtitleSegment]:
         canonical = _canonical_url(normalized, active)
         video_id = extract_video_id(canonical)
         cid = _fetch_cid(active, video_id)
@@ -247,9 +290,12 @@ def fetch_creator_subtitles(
             len(segments),
         )
         return segments
-    finally:
-        if owns_client:
-            active.close()
+
+    return _run_subtitle_request(
+        operation,
+        headers=_cookie_header(cookie_content),
+        client=client,
+    )
 
 
 def fetch_anonymous_ai_subtitle_track(
@@ -258,13 +304,8 @@ def fetch_anonymous_ai_subtitle_track(
 ) -> tuple[str, list[SubtitleSegment]]:
     """匿名读取 B 站公开 AI 字幕，返回（语言标签，字幕片段）。"""
     normalized = validate_bilibili_url(url)
-    owns_client = client is None
-    active = client or httpx.Client(
-        headers=_headers(),
-        follow_redirects=True,
-        timeout=config.api_timeout_seconds,
-    )
-    try:
+
+    def operation(active: httpx.Client) -> tuple[str, list[SubtitleSegment]]:
         canonical = _canonical_url(normalized, active)
         video_id = extract_video_id(canonical)
         meta = _fetch_video_meta(active, video_id)
@@ -300,9 +341,8 @@ def fetch_anonymous_ai_subtitle_track(
             len(segments),
         )
         return language, segments
-    finally:
-        if owns_client:
-            active.close()
+
+    return _run_subtitle_request(operation, headers=_headers(), client=client)
 
 
 def fetch_anonymous_ai_subtitles(
@@ -320,13 +360,8 @@ def fetch_ai_subtitles(
 ) -> list[SubtitleSegment]:
     """读取 B站 AI 字幕；仅应在用户明确提供 Cookie 时作为兜底调用。"""
     normalized = validate_bilibili_url(url)
-    owns_client = client is None
-    active = client or httpx.Client(
-        headers=_cookie_header(cookie_content),
-        follow_redirects=True,
-        timeout=config.api_timeout_seconds,
-    )
-    try:
+
+    def operation(active: httpx.Client) -> list[SubtitleSegment]:
         canonical = _canonical_url(normalized, active)
         video_id = extract_video_id(canonical)
         cid = _fetch_cid(active, video_id)
@@ -348,6 +383,9 @@ def fetch_ai_subtitles(
             len(segments),
         )
         return segments
-    finally:
-        if owns_client:
-            active.close()
+
+    return _run_subtitle_request(
+        operation,
+        headers=_cookie_header(cookie_content),
+        client=client,
+    )

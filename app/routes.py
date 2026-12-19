@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 
 from . import security
 from .features.membership import deps as membership_deps
-from .services import ai_service, file_service, ytdlp_service
+from .services import ai_service, file_service, proxy_pool, ytdlp_service
 from .services.task_service import task_service
 from .config import settings
 from .models import (
@@ -216,12 +216,27 @@ def cover(url: str) -> Response:
         ),
         "Referer": referer,
     }
+    is_bilibili = "bilibili" in host or "hdslb" in host
+    use_proxy = is_bilibili and proxy_pool.is_enabled()
+    proxy = proxy_pool.get_proxy() if use_proxy else ""
     try:
-        with httpx.Client(timeout=10.0, follow_redirects=True) as client:
+        client_kwargs = {"timeout": 10.0, "follow_redirects": True}
+        if proxy:
+            client_kwargs["proxy"] = proxy
+        with httpx.Client(**client_kwargs) as client:
             upstream = client.get(url, headers=headers)
             _ = upstream.raise_for_status()
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="封面加载失败") from exc
+        if not use_proxy or not proxy:
+            raise HTTPException(status_code=502, detail="封面加载失败") from exc
+        proxy_pool.mark_bad(proxy)
+        new_kwargs = {"timeout": 10.0, "follow_redirects": True, "proxy": proxy_pool.get_proxy()}
+        try:
+            with httpx.Client(**new_kwargs) as client:
+                upstream = client.get(url, headers=headers)
+                _ = upstream.raise_for_status()
+        except httpx.HTTPError as retry_exc:
+            raise HTTPException(status_code=502, detail="封面加载失败") from retry_exc
 
     content_type: str = str(upstream.headers.get("content-type") or "image/jpeg").split(";")[0].strip()
     if not content_type.startswith("image/"):

@@ -616,3 +616,59 @@ def test_probe_falls_back_with_user_cookie(monkeypatch):
     result = service.probe("https://example.com/watch?v=v1", cookie_content="msToken=abc")
     assert result.title == "示例"
     assert captured["existed"] is True
+
+
+def test_base_command_includes_proxy_when_given():
+    command = service._base_command(proxy="http://1.2.3.4:8080")
+    assert "--proxy" in command
+    assert command[command.index("--proxy") + 1] == "http://1.2.3.4:8080"
+
+
+def test_base_command_omits_proxy_when_empty():
+    assert "--proxy" not in service._base_command(proxy="")
+
+
+def test_is_bilibili_url():
+    assert service._is_bilibili_url("https://www.bilibili.com/video/BV1xx411c7mD") is True
+    assert service._is_bilibili_url("https://b23.tv/abc") is True
+    assert service._is_bilibili_url("https://www.douyin.com/video/123") is False
+    assert service._is_bilibili_url("https://v.qq.com/x/cover/abc.html") is False
+
+
+def test_probe_injects_proxy_for_bilibili(monkeypatch):
+    monkeypatch.setattr(service.douyin_service, "probe", lambda url: None)
+    monkeypatch.setattr(service.proxy_pool, "is_enabled", lambda: True)
+    monkeypatch.setattr(service.proxy_pool, "get_proxy", lambda: "http://1.2.3.4:8080")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return types.SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps({"id": "BV1", "title": "示例", "formats": []}),
+            stderr="",
+        )
+
+    monkeypatch.setattr(service.subprocess, "run", fake_run)
+    service.probe("https://www.bilibili.com/video/BV1xx411c7mD")
+    assert "--proxy" in captured["command"]
+    assert captured["command"][captured["command"].index("--proxy") + 1] == "http://1.2.3.4:8080"
+
+
+def test_probe_no_proxy_for_non_bilibili(monkeypatch):
+    monkeypatch.setattr(service.douyin_service, "probe", lambda url: None)
+    monkeypatch.setattr(service.proxy_pool, "is_enabled", lambda: True)
+    monkeypatch.setattr(service.proxy_pool, "get_proxy", lambda: "http://1.2.3.4:8080")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return types.SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps({"id": "v1", "title": "示例", "formats": []}),
+            stderr="",
+        )
+
+    monkeypatch.setattr(service.subprocess, "run", fake_run)
+    service.probe("https://example.com/watch?v=v1")
+    assert "--proxy" not in captured["command"]
