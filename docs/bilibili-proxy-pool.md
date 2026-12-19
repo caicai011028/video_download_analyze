@@ -76,16 +76,22 @@ compose 将 API 绑定到 `0.0.0.0:5010`，接口无鉴权。若服务器有公�
 
 ## 二、配置本项目
 
-在项目根目录 `.env` 中填写（与代理池同机时用 `127.0.0.1`）：
+在项目根目录 `.env` 中填写。地址写法取决于部署方式：
+
+- **本机直接运行**（非 Docker，uvicorn）：与代理池同机时用 `127.0.0.1`。
+- **Docker Compose 部署本项目**：容器内的 `127.0.0.1` 指向容器自身，须用 `host.docker.internal` 访问宿主机上的代理池。`docker-compose.yml` 已配置 `extra_hosts: host.docker.internal:host-gateway` 并透传全部 `PROXY_POOL_*` 变量。
 
 ```env
+# Docker 部署（推荐写法）
 PROXY_POOL_ENABLED=true
-PROXY_POOL_API_URL=http://127.0.0.1:5010/get?format=text
-PROXY_POOL_DELETE_URL=http://127.0.0.1:5010/delete
+PROXY_POOL_API_URL=http://host.docker.internal:5010/get?format=text
+PROXY_POOL_DELETE_URL=http://host.docker.internal:5010/delete
 PROXY_POOL_API_KEY=
 PROXY_POOL_TTL_SECONDS=60
 PROXY_POOL_TIMEOUT_SECONDS=10
 ```
+
+若本机直接运行项目，把上面两个地址里的 `host.docker.internal` 换成 `127.0.0.1` 即可。
 
 | 变量 | 说明 | 默认 |
 | --- | --- | --- |

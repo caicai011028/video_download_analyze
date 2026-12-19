@@ -9,6 +9,9 @@ services:
     ports:
       # HTTP-only：只暴露 nginx；后端 8000 仅在容器内监听，切勿对外映射
       - "${WEB_PORT:-80}:80"
+    # 让容器可通过 host.docker.internal 访问宿主机上独立部署的代理池
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       APP_NAME: "${APP_NAME:-鲸存 WhaleSave}"
       ACCESS_PASSWORD: "${ACCESS_PASSWORD:?请在 .env 中设置 ACCESS_PASSWORD}"
@@ -45,6 +48,13 @@ services:
       STRIPE_WEBHOOK_SECRET: "${STRIPE_WEBHOOK_SECRET:-}"
       STRIPE_PRICE_ID_CNY9: "${STRIPE_PRICE_ID_CNY9:-}"
       COMPLIANCE_NOTICE: "${COMPLIANCE_NOTICE:-仅下载你有权保存的内容 · 不破解付费墙与版权保护机制}"
+      # 代理池：仅 B 站链路走代理；地址用 host.docker.internal 访问宿主机代理池
+      PROXY_POOL_ENABLED: "${PROXY_POOL_ENABLED:-false}"
+      PROXY_POOL_API_URL: "${PROXY_POOL_API_URL:-}"
+      PROXY_POOL_DELETE_URL: "${PROXY_POOL_DELETE_URL:-}"
+      PROXY_POOL_API_KEY: "${PROXY_POOL_API_KEY:-}"
+      PROXY_POOL_TTL_SECONDS: "${PROXY_POOL_TTL_SECONDS:-60}"
+      PROXY_POOL_TIMEOUT_SECONDS: "${PROXY_POOL_TIMEOUT_SECONDS:-10}"
     volumes:
       - ./downloads:/app/downloads
       - ./tmp:/app/tmp
